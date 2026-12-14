@@ -85,7 +85,8 @@ SAMPLE.forEach(([name, phone, source, detail, city, budget, status, project, min
     message: source === "whatsapp" ? detail : null, extra,
     utm: source === "website" ? { utm_source: "facebook", utm_medium: "paid", utm_campaign: "oct-launch" } : {},
     status, assigned_to: assigned, duplicate_of: null,
-    next_follow_up: status === "site_visit_scheduled" ? new Date(now + 864e5 * (idx % 3 + 1)).toISOString() : null,
+    next_follow_up: status === "site_visit_scheduled" ? new Date(now + 864e5 * (idx % 3 + 1)).toISOString()
+      : ["contacted", "negotiation"].includes(status) ? new Date(now + 3600e3 * ((idx % 5) * 3 - 5)).toISOString() : null,
     created_at: ago(mins), updated_at: ago(Math.max(1, mins - 20)),
   });
   db.lead_activities.push({ id: idx * 10 + 1, lead_id: id, workspace_id: WS, actor_id: null, type: "created", body: `Lead received from ${source}`, meta: {}, created_at: ago(mins) });
@@ -185,6 +186,14 @@ class Query implements PromiseLike<any> {
   in(c: string, v: any[]) { this.filters.push((r) => v.includes(r[c])); return this; }
   gte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] >= v); return this; }
   lte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] <= v); return this; }
+  gt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] > v); return this; }
+  lt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] < v); return this; }
+  not(c: string, op: string, v: any) {
+    if (op === "is") this.filters.push((r) => (r[c] ?? null) !== v);
+    else if (op === "in") { const list = String(v).replace(/[()]/g, "").split(","); this.filters.push((r) => !list.includes(String(r[c]))); }
+    else if (op === "eq") this.filters.push((r) => r[c] !== v);
+    return this;
+  }
   ilike(c: string, pat: string) {
     const re = new RegExp("^" + pat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*") + "$", "i");
     this.filters.push((r) => re.test(String(r[c] ?? ""))); return this;

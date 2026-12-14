@@ -10,6 +10,7 @@ import TeamPage from "./pages/TeamPage";
 import SettingsPage from "./pages/SettingsPage";
 import InvitePage from "./pages/InvitePage";
 import AskPage from "./pages/AskPage";
+import FollowUpsPage from "./pages/FollowUpsPage";
 import AdminPage from "./pages/AdminPage";
 import LockedScreen from "./pages/LockedScreen";
 import { planState } from "./lib/plan";
@@ -38,6 +39,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<LeadsPage />} />
+        <Route path="/followups" element={<FollowUpsPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/integrations" element={isAdmin ? <IntegrationsPage /> : <Navigate to="/" />} />
         <Route path="/team" element={isAdmin ? <TeamPage /> : <Navigate to="/" />} />

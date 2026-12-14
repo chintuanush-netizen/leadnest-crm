@@ -5,6 +5,8 @@ import type { Activity, Lead, LeadStatus, Project } from "../lib/types";
 import { fmtDateTime, memberName, SOURCES, STATUSES, statusInfo, timeAgo, waLink } from "../lib/format";
 import { AiScoreCard, useAiAvailable, WhatsAppWriter } from "./AiPanels";
 import { AiError, tidyNote, type LeadCtx, type TidyResult } from "../lib/ai";
+import CallLogger from "./CallLogger";
+import { outcomeLabel, pingFollowUps, type CallOutcome } from "../lib/followup";
 
 interface Props {
   lead: Lead;
@@ -72,6 +74,20 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
     onChange(optimistic);
     const { error } = await supabase.from("leads").update(patch).eq("id", lead.id);
     if (error) { setError(error.message); onChange(lead); }
+    if ("next_follow_up" in patch || "status" in patch) pingFollowUps();
+  }
+
+  async function logCall(o: CallOutcome, patch: Partial<Lead>) {
+    setError("");
+    const extra = note.trim();
+    const { data, error } = await supabase.from("lead_activities").insert({
+      lead_id: lead.id, workspace_id: lead.workspace_id, actor_id: session!.user.id, type: "call",
+      body: extra || null, meta: { outcome: o.key, next_follow_up: patch.next_follow_up ?? null },
+    }).select("*").single();
+    if (error) return setError(error.message);
+    setActivities((prev) => (prev.some((a) => a.id === data.id) ? prev : [data as Activity, ...prev]));
+    if (extra) setNote("");
+    if (Object.keys(patch).length) await update(patch);
   }
 
   async function addNote(e: FormEvent) {
@@ -119,6 +135,7 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
             <a className="btn whatsapp" href={waLink(lead.phone)} target="_blank" rel="noreferrer">WhatsApp</a>
           </div>
         )}
+        {lead.phone && <CallLogger lead={lead} activities={activities} onLog={logCall} />}
 
         {ai && (
           <>
@@ -223,6 +240,7 @@ function describe(a: Activity, members: Map<string, any>): string {
     case "status": return `Status: ${statusInfo(String(a.meta.from)).label} → ${statusInfo(String(a.meta.to)).label}`;
     case "assigned": return a.meta.to ? `Assigned to ${memberName(members.get(String(a.meta.to)))}` : "Unassigned";
     case "whatsapp": return `WhatsApp: ${a.body ?? ""}`;
+    case "call": return `📞 Call: ${outcomeLabel(a.meta?.outcome)}${a.meta?.next_follow_up ? ` · next follow-up ${new Date(String(a.meta.next_follow_up)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}${a.body ? ` · ${a.body}` : ""}`;
     default: return a.body ?? a.type;
   }
 }

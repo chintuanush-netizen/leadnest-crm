@@ -7,6 +7,7 @@ import logoDark from "../assets/leadnest-logo.webp";
 import logoWhite from "../assets/leadnest-logo-white.webp";
 import { useTheme } from "../lib/theme";
 import ThemeSwitch from "./ThemeSwitch";
+import FollowUpWatcher, { useFollowUpCount } from "./FollowUpWatcher";
 
 export function Logo({ onDark = false }: { onDark?: boolean }) {
   const { dark } = useTheme();
@@ -21,9 +22,11 @@ export function Logo({ onDark = false }: { onDark?: boolean }) {
 export default function Layout({ children }: { children: ReactNode }) {
   const { session, workspaces, current, setCurrent, isAdmin, isPlatformAdmin } = useSession();
   const plan = current ? planState(current) : null;
+  const dueCount = useFollowUpCount(current?.id, session?.user.id, isAdmin);
 
   const nav = [
     { to: "/", label: "Leads", icon: "◉", show: true },
+    { to: "/followups", label: "Follow-ups", icon: "◷", show: true, badge: dueCount },
     { to: "/ask", label: "Ask AI", icon: "✦", show: true },
     { to: "/integrations", label: "Lead sources", icon: "⇄", show: isAdmin },
     { to: "/team", label: "Team", icon: "☺", show: isAdmin },
@@ -46,6 +49,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => (isActive ? "active" : "")}>
               <span className="nav-icon" aria-hidden>{n.icon}</span>{n.label}
+              {"badge" in n && n.badge ? <span className="nav-badge" title="Due today or overdue">{n.badge > 99 ? "99+" : n.badge}</span> : null}
             </NavLink>
           ))}
         </nav>
@@ -61,6 +65,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="main">{children}</main>
+      <FollowUpWatcher wsId={current?.id} userId={session?.user.id} />
     </div>
   );
 }
