@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import type { Lead, Project } from "../lib/types";
-import { download, memberName, SOURCES, STATUSES, statusInfo, timeAgo, toCsv } from "../lib/format";
+import { memberName, SOURCES, STATUSES, statusInfo, timeAgo } from "../lib/format";
 import LeadDrawer from "../components/LeadDrawer";
 import { AiTag, useAiAvailable } from "../components/AiPanels";
 import { AiError, scoreLeads } from "../lib/ai";
 import AddLeadModal from "../components/AddLeadModal";
 import ImportModal from "../components/ImportModal";
+import ExportModal from "../components/ExportModal";
 
 const PAGE = 100;
 type Range = "all" | "today" | "7d" | "30d";
@@ -32,6 +33,7 @@ export default function LeadsPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState({ today: 0, untouched: 0, visits: 0, booked: 0 });
 
@@ -161,16 +163,37 @@ export default function LeadsPage() {
     setScoring(false);
   }
 
-  function exportCsv() {
-    const rows = leads.map((l) => ({
-      created_at: l.created_at, name: l.name, phone: l.phone, email: l.email, city: l.city,
+  function exportQuery(from: string | null, to: string | null, withFilters: boolean, sources: string[]) {
+    let query = supabase.from("leads").select("*").eq("workspace_id", wsId);
+    if (sources.length) query = query.in("source", sources);
+    if (withFilters) {
+      if (status) query = query.eq("status", status);
+      if (project) query = query.eq("project_id", project);
+      if (assignee === "none") query = query.is("assigned_to", null);
+      else if (assignee) query = query.eq("assigned_to", assignee);
+      const term = q.trim().replace(/[,()]/g, " ");
+      if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
+    }
+    if (from) query = query.gte("created_at", from);
+    if (to) query = query.lt("created_at", to);
+    return query.order("created_at", { ascending: false });
+  }
+
+  function toRow(l: Lead): Record<string, unknown> {
+    const meta = (l.extra?._meta ?? {}) as Record<string, string>;
+    const answers = Object.fromEntries(Object.entries(l.extra ?? {}).filter(([k, v]) => !k.startsWith("_") && v != null && typeof v !== "object"));
+    return {
+      received_at: new Date(l.created_at).toLocaleString("en-IN"), name: l.name, phone: l.phone, email: l.email, city: l.city,
       budget: l.budget, project: l.project_id ? projectName.get(l.project_id) : "",
       source: SOURCES[l.source] ?? l.source, source_detail: l.source_detail,
-      status: statusInfo(l.status).label, ai_score: l.ai_score ?? "", ai_next_step: l.ai_next_step ?? "", assigned_to: memberName(memberById.get(l.assigned_to ?? "")),
+      campaign: meta.campaign, ad_set: meta.adset, ad: meta.ad, form: meta.form, platform: meta.platform,
+      status: statusInfo(l.status).label, assigned_to: memberName(memberById.get(l.assigned_to ?? "")),
+      next_follow_up: l.next_follow_up ? new Date(l.next_follow_up).toLocaleString("en-IN") : "",
+      ai_score: l.ai_score ?? "", ai_next_step: l.ai_next_step ?? "",
       repeat_enquiry: l.duplicate_of ? "yes" : "", message: l.message,
-      utm_source: l.utm?.utm_source, utm_campaign: l.utm?.utm_campaign,
-    }));
-    download(`leads-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+      utm_source: l.utm?.utm_source, utm_medium: l.utm?.utm_medium, utm_campaign: l.utm?.utm_campaign,
+      ...answers,
+    };
   }
 
   const filtersActive = q || status || source || project || assignee || range !== "all";
@@ -190,7 +213,7 @@ export default function LeadsPage() {
             </button>
           )}
           {isAdmin && <button className="btn ghost" onClick={() => setImporting(true)}>Import</button>}
-          <button className="btn ghost" onClick={exportCsv} disabled={!leads.length}>Export CSV</button>
+          <button className="btn ghost" onClick={() => setExporting(true)}>Export</button>
           <button className="btn primary" onClick={() => setAdding(true)}>+ Add lead</button>
         </div>
       </header>
@@ -284,6 +307,9 @@ export default function LeadsPage() {
           onChange={(updated) => setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))}
           onDelete={(id) => { setLeads((prev) => prev.filter((l) => l.id !== id)); setSelected(null); loadStats(); }}
         />
+      )}
+      {exporting && (
+        <ExportModal buildQuery={exportQuery} toRow={toRow} filtersActive={Boolean(q || status || project || assignee)} initialSource={source || undefined} onClose={() => setExporting(false)} />
       )}
       {importing && (
         <ImportModal projects={projects} onClose={() => setImporting(false)} onDone={() => { load(); loadStats(); }} />
