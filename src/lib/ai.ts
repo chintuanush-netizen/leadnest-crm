@@ -7,7 +7,8 @@ import type { Activity, Lead, LeadStatus } from "./types";
 
 export type Turn = { role: "user" | "assistant"; content: string };
 type Tier = "quick" | "default";
-interface AskOpts { wsId: string; tier?: Tier; onText?: (text: string) => void; signal?: AbortSignal; fresh?: boolean }
+export type AiKind = "score" | "tidy" | "whatsapp" | "ask";
+interface AskOpts { wsId: string; tier?: Tier; kind?: AiKind; context?: string; onText?: (text: string) => void; signal?: AbortSignal; fresh?: boolean }
 
 export class AiError extends Error {
   constructor(public code: string, message: string) { super(message); }
@@ -31,7 +32,9 @@ export async function ask(input: string | Turn[], o: AskOpts): Promise<string> {
     const sample = await getSample();
     if (!sample) throw new AiError("unavailable", "AI works when this demo is opened inside Claude.");
     try {
-      const { text } = await sample(input, {
+      let demoInput: string | Turn[] = input;
+      if (o.context) demoInput = typeof input === "string" ? `${o.context}\n\n${input}` : input.map((t, i) => (i === 0 ? { ...t, content: `${o.context}\n\n${t.content}` } : t));
+      const { text } = await sample(demoInput, {
         modelTier: o.tier ?? "default",
         signal: o.signal,
         onText: o.onText ? ({ text }: { text: string }) => o.onText!(text) : undefined,
@@ -42,7 +45,7 @@ export async function ask(input: string | Turn[], o: AskOpts): Promise<string> {
       throw new AiError(e?.code ?? "error", friendly(e?.code));
     }
   }
-  const { data, error } = await supabase.functions.invoke("ai", { body: { workspace_id: o.wsId, input, tier: o.tier ?? "default" } });
+  const { data, error } = await supabase.functions.invoke("ai", { body: { workspace_id: o.wsId, input, tier: o.tier ?? "default", kind: o.kind, context: o.context } });
   if (error || !data?.text) {
     let msg = "AI request failed. Try again.";
     try { const b = await (error as any)?.context?.json?.(); if (b?.error) msg = b.error; } catch { /* keep default */ }
@@ -120,7 +123,7 @@ export async function scoreLeads(items: { lead: Lead; ctx: LeadCtx }[], wsId: st
   const blocks = items.map(({ lead, ctx }) => `### id: ${lead.id}\n${leadBlock(lead, ctx)}`).join("\n\n");
   const out = await askJson<Score[]>(
     `${SCORE_RULES}\n\nNow: ${nowIST()} IST.\n\nLeads:\n\n${blocks}\n\nReturn a JSON array with one object per lead: {"id": string, "score": "hot"|"warm"|"cold", "summary": string, "next_step": string}.`,
-    { wsId, tier: "quick", fresh: true },
+    { wsId, tier: "quick", kind: "score", fresh: true },
   );
   const ok = new Set(items.map((i) => i.lead.id));
   return (Array.isArray(out) ? out : []).filter((s) => s && ok.has(String(s.id)) && ["hot", "warm", "cold"].includes(s.score))
@@ -151,7 +154,7 @@ Now: ${nowIST()} IST.
 
 Lead:
 ${leadBlock(lead, ctx)}`,
-    { ...o, fresh: true },
+    { ...o, kind: "whatsapp", fresh: true },
   );
 }
 
@@ -174,7 +177,7 @@ Return JSON:
  "status": the status this note implies, or null if it does not change; one of: ${statuses},
  "next_follow_up": ISO 8601 date-time with +05:30 offset if the note mentions or clearly implies a next call/visit time (e.g. "call sunday evening" = that Sunday 18:00), else null,
  "follow_up_label": that time in words like "Sun 26 Oct, 6:00 pm", else null}`,
-    { wsId, tier: "default", fresh: true },
+    { wsId, tier: "quick", kind: "tidy", fresh: true },
   );
   const valid = STATUSES.some((s) => s.value === r?.status);
   const d = r?.next_follow_up ? new Date(r.next_follow_up) : null;
@@ -200,10 +203,11 @@ export function askLeads(turns: Turn[], table: string, total: number, o: AskOpts
   const rules = `You answer questions about this real estate CRM's leads, for the sales team.
 Use ONLY the table below. Count carefully. If the answer is not in the data, say so plainly.
 Keep answers short: lead with the answer, then a few bullet points ("- ") naming leads as "Name (phone)". Use **bold** sparingly. No tables.
-Now: ${nowIST()} IST. "Today" means that date in IST.
+"Today" means the current date in IST, given with the first question.
 The table has ${total} lead(s), newest first:
 
 ${table}`;
   const [first, ...rest] = turns;
-  return ask([{ role: "user", content: `${rules}\n\nQuestion: ${first.content}` }, ...rest], { ...o, fresh: true });
+  // The rules + table go in a separate cached block; follow-up questions reuse it.
+  return ask([{ role: "user", content: `Now: ${nowIST()} IST.\nQuestion: ${first.content}` }, ...rest], { ...o, kind: "ask", context: rules, fresh: true });
 }

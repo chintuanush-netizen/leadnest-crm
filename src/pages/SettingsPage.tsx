@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import type { Project } from "../lib/types";
 import { showGettingStarted } from "../components/GettingStarted";
+import AiUsageCard from "../components/AiUsageCard";
 import ThemeSwitch from "../components/ThemeSwitch";
 import { contactLink, planState } from "../lib/plan";
 
@@ -123,6 +124,8 @@ export default function SettingsPage() {
               <button className="btn">Add project</button>
             </form>
           </section>
+
+          <AiUsageCard ws={ws} />
 
           <section className="card">
             <h3>Plan</h3>

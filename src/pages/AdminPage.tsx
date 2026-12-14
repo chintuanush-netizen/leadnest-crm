@@ -7,6 +7,7 @@ import type { Workspace } from "../lib/types";
 interface Row {
   id: string; name: string; created_at: string; plan: string; trial_ends_at: string; paid_until: string | null;
   owner_email: string | null; members: number; leads: number; leads_7d: number; last_lead: string | null; sources: number;
+  ai_tier: string; ai_actions: number; ai_actions_limit: number; ai_asks: number; ai_asks_limit: number;
 }
 
 const addDays = (from: Date, n: number) => new Date(from.getTime() + n * 864e5).toISOString();
@@ -37,6 +38,19 @@ export default function AdminPage() {
     const base = r.plan === "active" && r.paid_until && Date.parse(r.paid_until) > Date.now() ? new Date(r.paid_until) : new Date();
     setPlan(r, "active", null, addMonths(base, months));
   };
+  async function setTier(r: Row, tier: string) {
+    setBusy(r.id); setError("");
+    const { error } = await supabase.rpc("admin_set_ai_tier", { p_workspace: r.id, p_tier: tier });
+    if (error) setError(error.message);
+    await load(); setBusy(null);
+  }
+  async function topUp(r: Row) {
+    if (!confirm(`Add +300 AI actions and +50 Ask AI questions to ${r.name} for this month?`)) return;
+    setBusy(r.id); setError("");
+    const { error } = await supabase.rpc("admin_ai_topup", { p_workspace: r.id, p_actions: 300, p_asks: 50 });
+    if (error) setError(error.message);
+    await load(); setBusy(null);
+  }
   const suspend = (r: Row) => { if (confirm(`Pause ${r.name}? Their team loses access; leads keep coming in.`)) setPlan(r, "suspended", null, r.paid_until); };
   const resume = (r: Row) => setPlan(r, r.paid_until ? "active" : "trial", null, r.paid_until);
 
@@ -70,7 +84,7 @@ export default function AdminPage() {
       <section className="card flush admin-table-wrap">
         {!rows ? <div className="empty"><div className="spinner" /></div> : (
           <table className="admin-table">
-            <thead><tr><th>Client</th><th>Plan</th><th>Leads</th><th>Last lead</th><th>Sources</th><th>Team</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Client</th><th>Plan</th><th>Leads</th><th>Last lead</th><th>Sources</th><th>Team</th><th>AI this month</th><th>Actions</th></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const st = planState(r as unknown as Workspace);
@@ -82,6 +96,14 @@ export default function AdminPage() {
                     <td className="small">{r.last_lead ? timeAgo(r.last_lead) : <span className="muted">none yet</span>}</td>
                     <td>{r.sources}</td>
                     <td>{r.members}</td>
+                    <td className="small">
+                      <select className="small-select" value={r.ai_tier} disabled={busy === r.id} onChange={(e) => setTier(r, e.target.value)} title="AI allowance tier (trial workspaces use the trial allowance)">
+                        <option value="starter">Starter</option><option value="pro">Pro</option><option value="business">Business</option>
+                      </select>
+                      <div className={r.ai_actions >= r.ai_actions_limit * 0.8 ? "brand-text" : "muted"}>Actions {r.ai_actions}/{r.ai_actions_limit}</div>
+                      <div className={r.ai_asks >= r.ai_asks_limit * 0.8 ? "brand-text" : "muted"}>Ask {r.ai_asks}/{r.ai_asks_limit}</div>
+                      <button className="link small" disabled={busy === r.id} onClick={() => topUp(r)}>+ Top up</button>
+                    </td>
                     <td>
                       <div className="row gap wrap">
                         {r.plan !== "active" && r.plan !== "suspended" && <button className="btn small" disabled={busy === r.id} onClick={() => extendTrial(r)}>+14 days trial</button>}
@@ -100,7 +122,7 @@ export default function AdminPage() {
                   </tr>
                 );
               })}
-              {!shown.length && <tr><td colSpan={7} className="muted center pad">No clients match.</td></tr>}
+              {!shown.length && <tr><td colSpan={8} className="muted center pad">No clients match.</td></tr>}
             </tbody>
           </table>
         )}

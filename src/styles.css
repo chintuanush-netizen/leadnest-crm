@@ -435,3 +435,11 @@ a.trial { text-decoration: none; }
 .gs-text { flex: 1; min-width: 0; }
 .gs-text p { margin: 2px 0 0; }
 .gs-done { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+/* ---------- AI usage ---------- */
+.usage-row { margin: 12px 0; }
+.usage-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; margin-bottom: 5px; }
+.usage-bar { height: 8px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+.usage-bar span { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+.usage-bar.high span { background: var(--amber); }
+.usage-bar.full span { background: var(--brand); }

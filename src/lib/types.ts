@@ -11,6 +11,7 @@ export interface Workspace {
   trial_ends_at: string;
   paid_until: string | null;
   auto_assign: boolean;
+  ai_tier?: "starter" | "pro" | "business";
   role: Role;
 }
 
