@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import type { Project } from "../lib/types";
+import { showGettingStarted } from "../components/GettingStarted";
 import ThemeSwitch from "../components/ThemeSwitch";
 import { contactLink, planState } from "../lib/plan";
 
@@ -104,6 +105,7 @@ export default function SettingsPage() {
               <input type="checkbox" checked={ws.auto_assign} onChange={toggleAuto} />
               <span><b>Auto-assign new leads</b><br /><span className="muted small">Round-robin between sales agents. Repeat enquiries go back to the same agent.</span></span>
             </label>
+            <button type="button" className="link small" onClick={() => { showGettingStarted(ws.id); flash("Setup checklist is back on the Leads page"); }}>Show the setup checklist again</button>
           </form>
 
           <section className="card">

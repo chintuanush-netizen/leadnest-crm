@@ -417,3 +417,21 @@ a.trial { text-decoration: none; }
 .export-modal label.check { flex-direction: row; align-items: flex-start; font-weight: 400; }
 .export-note { margin: 0 0 14px; }
 .export-sub { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 14px 0 8px; }
+
+/* ---------- Getting started ---------- */
+.gs { margin-bottom: 18px; border-color: var(--line-strong); }
+.gs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.gs-head h3 { margin: 0 0 2px; }
+.gs-head p { margin: 0; }
+.gs-bar { height: 6px; background: var(--hover); border-radius: 99px; overflow: hidden; margin: 12px 0 6px; }
+.gs-bar span { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .4s; }
+.gs-steps { list-style: none; margin: 0; padding: 0; }
+.gs-steps li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.gs-steps li:first-child { border-top: 0; }
+.gs-steps li.done .gs-text b { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.gs-tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
+.gs-steps li.done .gs-tick { background: var(--green); border-color: var(--green); }
+.gs-steps li.next .gs-tick { border-color: var(--brand); }
+.gs-text { flex: 1; min-width: 0; }
+.gs-text p { margin: 2px 0 0; }
+.gs-done { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

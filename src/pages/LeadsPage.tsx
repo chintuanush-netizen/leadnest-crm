@@ -10,6 +10,7 @@ import { AiError, scoreLeads } from "../lib/ai";
 import AddLeadModal from "../components/AddLeadModal";
 import ImportModal from "../components/ImportModal";
 import ExportModal from "../components/ExportModal";
+import GettingStarted from "../components/GettingStarted";
 
 const PAGE = 100;
 type Range = "all" | "today" | "7d" | "30d";
@@ -217,6 +218,8 @@ export default function LeadsPage() {
           <button className="btn primary" onClick={() => setAdding(true)}>+ Add lead</button>
         </div>
       </header>
+
+      <GettingStarted onAddLead={() => setAdding(true)} />
 
       {aiMsg && <div className="notice ai-note small"><span className="ai-mark">✦</span> {aiMsg}</div>}
 
