@@ -1,3 +1,4 @@
+import { signOut } from "../lib/signout";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
@@ -175,6 +176,10 @@ export default function SettingsPage() {
           </section>
         </>
       )}
+      <section className="card signout-card">
+        <span className="muted small">Signed in as <b>{session?.user.email}</b></span>
+        <button className="btn ghost" onClick={() => signOut()}>Sign out</button>
+      </section>
       <DeleteAccountCard />
       {picking && <PlanPicker onClose={() => setPicking(false)} onPaid={() => refresh()} />}
     </div>

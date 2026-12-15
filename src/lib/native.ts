@@ -7,6 +7,8 @@ export const isApp = Capacitor.isNativePlatform();
 export async function initNative() {
   if (!isApp) return;
   document.documentElement.classList.add("in-app");
+  // the app never zooms (a zoomed page slides left and right)
+  document.querySelector('meta[name="viewport"]')?.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
   const [{ App }, { SplashScreen }] = await Promise.all([import("@capacitor/app"), import("@capacitor/splash-screen")]);
   App.addListener("backButton", ({ canGoBack }) => {
     // close an open drawer/modal first, like the Escape key

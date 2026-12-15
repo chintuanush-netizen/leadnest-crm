@@ -290,7 +290,7 @@ function ProjectsTable({ d, goLeads }: { d: OverviewData; goLeads: (p: Record<st
   const max = Math.max(1, ...d.projects.map((p) => p.leads));
   return (
     <div className="table-wrap">
-      <table className="ov-table">
+      <table className="ov-table stack-mobile">
         <thead><tr>
           <th>Project</th><th className="r">Leads</th><th className="r" title="Still New: nobody has called yet">Not called</th><th className="r">Contacted</th>
           <th className="r" title="Open follow-ups due today or overdue">Follow-ups due</th><th className="r">Visits</th><th className="r">Booked</th><th className="r" title="Bookings ÷ leads">Conv.</th>
@@ -327,7 +327,7 @@ function SourcesTable({ d, goLeads }: { d: OverviewData; goLeads: (p: Record<str
   return (
     <>
       <div className="table-wrap">
-        <table className="ov-table">
+        <table className="ov-table stack-mobile">
           <thead><tr>
             <th>Source</th><th className="r">Leads</th><th>Contacted</th><th>Reached site visit</th><th className="r">Booked</th><th className="r">Junk</th>
           </tr></thead>
@@ -356,7 +356,7 @@ function Rate({ v, scale = 100 }: { v: number; scale?: number }) {
 function TeamTable({ d }: { d: OverviewData }) {
   return (
     <div className="table-wrap">
-      <table className="ov-table">
+      <table className="ov-table stack-mobile">
         <thead><tr>
           <th>Person</th><th className="r">Leads</th><th className="r">Contacted</th><th className="r">Calls logged</th>
           <th className="r">First contact</th><th className="r">Visits</th><th className="r">Booked</th>

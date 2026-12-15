@@ -10,6 +10,17 @@ import { initNative, watchCalls } from "./lib/native";
 watchCalls();
 initNative();
 
+// Phones: tables marked "stack-mobile" turn into cards; each cell gets its column name as a label.
+function labelCells() {
+  document.querySelectorAll<HTMLTableElement>("table.stack-mobile").forEach((t) => {
+    const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+    t.querySelectorAll("tbody tr").forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (heads[i] && (td as HTMLElement).dataset.label !== heads[i]) (td as HTMLElement).dataset.label = heads[i]; });
+    });
+  });
+}
+new MutationObserver(labelCells).observe(document.documentElement, { childList: true, subtree: true });
+
 const Router = isDemo ? HashRouter : BrowserRouter;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

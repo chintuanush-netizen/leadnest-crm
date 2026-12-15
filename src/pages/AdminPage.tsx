@@ -83,7 +83,7 @@ export default function AdminPage() {
       {error && <div className="notice error">{error}</div>}
       <section className="card flush admin-table-wrap">
         {!rows ? <div className="empty"><div className="spinner" /></div> : (
-          <table className="admin-table">
+          <table className="admin-table stack-mobile">
             <thead><tr><th>Client</th><th>Plan</th><th>Leads</th><th>Last lead</th><th>Sources</th><th>Team</th><th>AI this month</th><th>Actions</th></tr></thead>
             <tbody>
               {shown.map((r) => {

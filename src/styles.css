@@ -216,8 +216,8 @@ label.inline { flex-direction: row; align-items: center; gap: 10px; }
   .sidebar { position: static; height: auto; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar .logo { margin: 0; }
   .ws-name, .ws-switch { margin: 0; flex: 1; }
-  .sidebar nav { flex-direction: row; width: 100%; overflow-x: auto; }
-  .sidebar nav a { white-space: nowrap; }
+  .sidebar nav { flex-direction: row; flex-wrap: wrap; width: 100%; gap: 4px; }
+  .sidebar nav a { white-space: nowrap; padding: 7px 10px; }
   .sidebar-foot { display: none; }
   .page { padding: 18px 16px 48px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -617,7 +617,7 @@ a.trial { text-decoration: none; }
 .mini { width: 100px; }
 .ov-table td .muted.small { font-size: 11.5px; }
 .ov-main, .ov-side { min-width: 0; }
-@media (max-width: 640px) { .trend-wrap { overflow-x: auto; } .trend-svg { min-width: 600px; } }
+
 .custom-range { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px 18px; }
 .custom-range label { margin: 0; }
 .custom-range input { width: 170px; }
@@ -636,3 +636,30 @@ a.trial { text-decoration: none; }
 .btn.danger-outline { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
 .del-list { padding-left: 18px; margin: 6px 0 10px; }
 label.check { flex-direction: row; font-weight: 400; font-size: 14px; color: var(--ink-2); margin-bottom: 0; }
+
+/* ---------- Phones: nothing may slide sideways ---------- */
+html, body { overflow-x: hidden; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+body { overflow-wrap: break-word; }
+.main, .page, .card, .drawer, .modal { min-width: 0; max-width: 100%; }
+.lead-drawer dd, .drawer dd, .drawer .field-grid *, .notice, code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .row.gap { flex-wrap: wrap; }
+  .page-head .row { flex-wrap: wrap; }
+  .table-wrap, .admin-table-wrap { overflow-x: visible; }
+  /* tables become stacked cards */
+  table.stack-mobile, table.stack-mobile tbody, table.stack-mobile tr, table.stack-mobile td { display: block; width: 100%; }
+  table.stack-mobile thead { display: none; }
+  table.stack-mobile tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  table.stack-mobile tr:last-child { border-bottom: 0; }
+  table.stack-mobile td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0 !important; border: 0; white-space: normal; text-align: right; }
+  table.stack-mobile td::before { content: attr(data-label); color: var(--muted); font-size: 12.5px; text-align: left; flex-shrink: 0; }
+  table.stack-mobile td:first-child { display: block; text-align: left; padding-bottom: 6px !important; }
+  table.stack-mobile td:first-child::before { content: none; }
+  table.stack-mobile td[colspan] { display: block; text-align: center; }
+  table.stack-mobile td[colspan]::before { content: none; }
+  table.stack-mobile .mini { width: 100%; }
+  table.stack-mobile .rate-track { width: 90px; }
+  .trend .legend { gap: 8px 12px; }
+}
+.signout-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
