@@ -11,7 +11,7 @@ interface AutoReply { enabled: boolean; template: string; language: string; para
 const PARAMS: { key: string; label: string; sample: string }[] = [
   { key: "first_name", label: "Lead's first name", sample: "Ravi" },
   { key: "full_name", label: "Lead's full name", sample: "Ravi Kumar" },
-  { key: "project", label: "Project name", sample: "Aad One" },
+  { key: "project", label: "Project name", sample: "ABC Residency" },
   { key: "company", label: "Your company name", sample: "" },
   { key: "agent", label: "Assigned sales person", sample: "Priya" },
 ];

@@ -31,9 +31,9 @@ export default function Onboarding() {
         <Logo />
         <h2>Set up your workspace</h2>
         <p className="muted">This is where all your leads will live. You can invite your sales team next.</p>
-        <label>Company name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cache Group" required /></label>
+        <label>Company name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. ABC Builders" required /></label>
         <label>First project <span className="muted">(optional)</span>
-          <input value={project} onChange={(e) => setProject(e.target.value)} placeholder="e.g. Aad One, Rajendra Nagar" />
+          <input value={project} onChange={(e) => setProject(e.target.value)} placeholder="e.g. ABC Residency, Phase 1" />
         </label>
         {error && <div className="notice error">{error}</div>}
         <button className="btn primary block" disabled={busy}>{busy ? "Creating…" : "Create workspace"}</button>
