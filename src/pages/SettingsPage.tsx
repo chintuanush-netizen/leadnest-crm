@@ -6,6 +6,7 @@ import { showGettingStarted } from "../components/GettingStarted";
 import AiUsageCard from "../components/AiUsageCard";
 import PlanPicker, { billing, PLANS } from "../components/PlanPicker";
 import ThemeSwitch from "../components/ThemeSwitch";
+import DeleteAccountCard from "../components/DeleteAccountCard";
 import { contactLink, planState } from "../lib/plan";
 
 export default function SettingsPage() {
@@ -171,6 +172,7 @@ export default function SettingsPage() {
           </section>
         </>
       )}
+      <DeleteAccountCard />
       {picking && <PlanPicker onClose={() => setPicking(false)} onPaid={() => refresh()} />}
     </div>
   );

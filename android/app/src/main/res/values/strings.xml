@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Leadnest CRM</string>
+    <string name="title_activity_main">Leadnest CRM</string>
+    <string name="package_name">com.leadnestmarketingco.crm</string>
+    <string name="custom_url_scheme">com.leadnestmarketingco.crm</string>
+</resources>

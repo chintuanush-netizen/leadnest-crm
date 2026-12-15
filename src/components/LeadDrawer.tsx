@@ -131,7 +131,7 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
 
         {lead.phone && (
           <div className="quick-actions">
-            <a className="btn primary" href={`tel:${lead.phone}`}>Call {lead.phone}</a>
+            <a className="btn primary" href={`tel:${lead.phone}`} data-lead={lead.id}>Call {lead.phone}</a>
             <a className="btn whatsapp" href={waLink(lead.phone)} target="_blank" rel="noreferrer">WhatsApp</a>
           </div>
         )}

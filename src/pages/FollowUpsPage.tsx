@@ -113,7 +113,7 @@ export default function FollowUpsPage() {
                   <span><span className={`pill ${st.tone}`}>{st.label}</span></span>
                   <span className="small ellipsis fu-owner">{l.assigned_to ? memberName(memberById.get(l.assigned_to)) : <span className="muted">Unassigned</span>}</span>
                   <span className="fu-actions">
-                    {l.phone && <a className="btn small primary" href={`tel:${l.phone}`} onClick={() => setSelected(l.id)}>Call</a>}
+                    {l.phone && <a className="btn small primary" href={`tel:${l.phone}`} data-lead={l.id}>Call</a>}
                     {l.phone && <a className="btn small whatsapp" href={waLink(l.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
                     {(b.key === "overdue" || b.key === "today") && (
                       <button className="btn small ghost" title="Push this follow-up 1 hour later" onClick={() => snooze(l, 1)}>+1h</button>

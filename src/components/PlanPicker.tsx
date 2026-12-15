@@ -1,3 +1,4 @@
+import { isApp } from "../lib/native";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
@@ -38,7 +39,21 @@ async function billing<T = any>(body: Record<string, unknown>): Promise<T> {
 }
 
 /** Pick a plan and pay with Razorpay (UPI Autopay, card, net banking). Renews automatically. */
-export default function PlanPicker({ onClose, onPaid }: { onClose: () => void; onPaid: () => void }) {
+export default function PlanPicker(props: { onClose: () => void; onPaid: () => void }) {
+  // Google Play: plans are bought on the website, not inside the Android app
+  if (isApp) return (
+    <div className="modal-backdrop" onClick={props.onClose}>
+      <div className="modal card" onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>Plans are managed on the website</h3>
+        <p className="muted">To choose or change your plan, open <b>crm.leadnestmarketingco.com</b> in a browser on your computer or phone and go to Settings → Plan. Your app updates automatically once it's done.</p>
+        <button className="btn primary" onClick={props.onClose}>OK</button>
+      </div>
+    </div>
+  );
+  return <PlanPickerWeb {...props} />;
+}
+
+function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () => void }) {
   const { current, session } = useSession();
   const ws = current!;
   const [cycle, setCycle] = useState<Cycle>(ws.billing_cycle === "yearly" ? "yearly" : "monthly");

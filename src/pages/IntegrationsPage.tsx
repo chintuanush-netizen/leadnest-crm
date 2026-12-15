@@ -1,3 +1,4 @@
+import { isApp } from "../lib/native";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { functionsUrl, supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
@@ -317,7 +318,9 @@ function MetaConnect({ wsId, projects, onClose, onDone }: {
         ) : !token ? (
           <>
             <p className="muted">Sign in with the Facebook account that manages your business page. We'll subscribe the page so every lead form submission arrives here instantly.</p>
-            <button className="btn facebook block" onClick={login} disabled={busy}>{busy ? "Opening Facebook…" : "Continue with Facebook"}</button>
+            {isApp
+              ? <p className="notice small">Connecting Facebook needs a browser. Open <b>crm.leadnestmarketingco.com</b> on a computer, go to Lead sources and click “Continue with Facebook”. Leads will then arrive here in the app too.</p>
+              : <button className="btn facebook block" onClick={login} disabled={busy}>{busy ? "Opening Facebook…" : "Continue with Facebook"}</button>}
           </>
         ) : (
           <>

@@ -622,3 +622,16 @@ a.trial { text-decoration: none; }
 .custom-range label { margin: 0; }
 .custom-range input { width: 170px; }
 .custom-range .muted { flex: 1; min-width: 200px; padding-bottom: 9px; }
+
+/* Call follow-up prompt */
+.call-return { display: flex; flex-direction: column; gap: 10px; }
+.call-return .link { align-self: flex-start; }
+/* Android app: respect the phone's status bar / gesture areas */
+.in-app body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.in-app .demo-banner { display: none; }
+.danger-zone { border-color: color-mix(in srgb, var(--red) 30%, var(--line)); }
+.btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.danger:hover { filter: brightness(.95); background: var(--red); }
+.btn.danger:disabled { opacity: .45; }
+.btn.danger-outline { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
+.del-list { padding-left: 18px; margin: 6px 0 10px; }

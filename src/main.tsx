@@ -5,6 +5,10 @@ import App from "./App";
 import { SessionProvider } from "./context/Session";
 import { isDemo } from "./lib/supabase";
 import "./styles.css";
+import { initNative, watchCalls } from "./lib/native";
+
+watchCalls();
+initNative();
 
 const Router = isDemo ? HashRouter : BrowserRouter;
 

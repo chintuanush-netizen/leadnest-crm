@@ -75,7 +75,7 @@ export default function FollowUpWatcher({ wsId, userId }: { wsId?: string; userI
             <div className="small">{l.name || "Unknown"}{l.phone ? ` · ${l.phone}` : ""}</div>
           </div>
           <div className="row gap">
-            {l.phone && <a className="btn small primary" href={`tel:${l.phone}`}>Call</a>}
+            {l.phone && <a className="btn small primary" href={`tel:${l.phone}`} data-lead={l.id}>Call</a>}
             <button className="btn small ghost" onClick={() => { navigate("/followups"); setToasts((p) => p.filter((x) => x !== l)); }}>Open</button>
             <button className="icon-btn" aria-label="Dismiss" onClick={() => setToasts((p) => p.filter((x) => x !== l))}>✕</button>
           </div>

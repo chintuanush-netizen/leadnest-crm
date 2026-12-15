@@ -8,6 +8,7 @@ import logoWhite from "../assets/leadnest-logo-white.webp";
 import { useTheme } from "../lib/theme";
 import ThemeSwitch from "./ThemeSwitch";
 import FollowUpWatcher, { useFollowUpCount } from "./FollowUpWatcher";
+import CallReturnPrompt from "./CallReturnPrompt";
 
 export function Logo({ onDark = false }: { onDark?: boolean }) {
   const { dark } = useTheme();
@@ -67,6 +68,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
       <main className="main">{children}</main>
       <FollowUpWatcher wsId={current?.id} userId={session?.user.id} />
+      <CallReturnPrompt />
     </div>
   );
 }
