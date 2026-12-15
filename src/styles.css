@@ -719,3 +719,13 @@ body { overflow-wrap: break-word; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
 .drawer dl.details { margin-bottom: 18px; }
+
+/* Plan change confirmation */
+.plan-card.current { outline: 2px solid var(--accent, #FF3131); }
+.plan-badge.current { background: #16a34a; }
+.plan-confirm { display: flex; flex-direction: column; gap: 14px; max-width: 460px; }
+.plan-confirm h3 { margin: 4px 0 0; }
+.plan-confirm-table { width: 100%; border-collapse: collapse; }
+.plan-confirm-table td { padding: 8px 0; border-bottom: 1px solid var(--border, #eee); vertical-align: top; }
+.plan-confirm-table td:last-child { text-align: right; }
+.plan-confirm-table td[colspan] { text-align: left; border-bottom: 0; padding-top: 0; }

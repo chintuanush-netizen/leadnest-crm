@@ -452,6 +452,28 @@ export const demoClient: any = {
   auth,
   functions: {
     invoke: async (name: string, opts?: { body?: any }) => {
+      if (name === "billing") {
+        const a = opts?.body?.action;
+        if (a === "status") return { data: { ready: true }, error: null };
+        if (a === "quotes") {
+          const w: any = db.workspaces.find((x: any) => x.id === opts?.body?.workspace_id) ?? {};
+          const P: any = { starter: { monthly: 99900, yearly: 999000 }, pro: { monthly: 299900, yearly: 2999000 }, business: { monthly: 999900, yearly: 9999000 } };
+          const R: any = { starter: 0, pro: 1, business: 2 };
+          const rate = (t: string, c: string) => P[t][c] / (c === "yearly" ? 365 : 30);
+          const left = w.plan === "active" && w.paid_until ? Date.parse(w.paid_until) - Date.now() : 0;
+          const cur = w.ai_tier ?? "pro", cc = w.billing_cycle === "yearly" ? "yearly" : "monthly";
+          const q: any = {};
+          for (const t of ["starter", "pro", "business"]) { q[t] = {}; for (const c of ["monthly", "yearly"]) {
+            const rec = P[t][c];
+            q[t][c] = left < 3600e3 ? { kind: "new", charge_now: rec, recurring: rec, starts_at: null }
+              : w.pending_plan ? { kind: "pending", message: "A change is already scheduled." }
+              : R[t] > R[cur] ? { kind: "upgrade", charge_now: Math.max(100, Math.round((rate(t, c) - rate(cur, cc)) * left / 864e5 / 100) * 100), recurring: rec, starts_at: w.paid_until, days_left: Math.ceil(left / 864e5) }
+              : { kind: "scheduled", charge_now: 0, recurring: rec, starts_at: w.paid_until };
+          } }
+          return { data: { quotes: q }, error: null };
+        }
+        return { data: null, error: { message: "Payments need the live site. Demo mode can't take payments." } };
+      }
       if (name === "whatsapp-setup") {
         const a = opts?.body?.action;
         if (a === "status") return { data: { has_token: true, phone: "Demo Realty · +91 90000 00000", waba_id: "102345678901234", autoreply: null }, error: null };

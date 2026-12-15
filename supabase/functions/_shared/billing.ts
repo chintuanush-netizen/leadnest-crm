@@ -61,7 +61,7 @@ export async function planId(tier: Tier, cycle: Cycle): Promise<string> {
 export async function activate(opts: {
   workspaceId: string; tier: Tier; cycle: Cycle; subscriptionId: string; status: string; currentEnd?: number | null;
 }) {
-  const { data: ws } = await admin.from("workspaces").select("paid_until, rzp_subscription_id").eq("id", opts.workspaceId).maybeSingle();
+  const { data: ws } = await admin.from("workspaces").select("paid_until, rzp_subscription_id, pending_plan").eq("id", opts.workspaceId).maybeSingle();
   const fallback = new Date();
   if (opts.cycle === "yearly") fallback.setFullYear(fallback.getFullYear() + 1); else fallback.setMonth(fallback.getMonth() + 1);
   let until = opts.currentEnd ? new Date(opts.currentEnd * 1000) : fallback;
@@ -73,6 +73,8 @@ export async function activate(opts: {
   await admin.from("workspaces").update({
     plan: "active", ai_tier: opts.tier, billing_cycle: opts.cycle, rzp_subscription_id: opts.subscriptionId,
     sub_status: opts.status, paid_until: until.toISOString(),
+    // A scheduled plan has now started: it's no longer pending.
+    ...((ws?.pending_plan as PendingPlan | null)?.subscription_id === opts.subscriptionId ? { pending_plan: null } : {}),
   }).eq("id", opts.workspaceId);
   return until;
 }
@@ -80,4 +82,93 @@ export async function activate(opts: {
 export async function logEvent(workspaceId: string | null, event: string, rzpId: string | null, amount: number | null, payload: unknown) {
   await admin.from("billing_events").insert({ workspace_id: workspaceId, event, rzp_id: rzpId, amount, payload: payload ?? {} })
     .then(() => {}, () => {});
+}
+
+// ---------- Plan changes (upgrade now, everything else at the end of the paid period) ----------
+export const TIER_RANK: Record<Tier, number> = { starter: 0, pro: 1, business: 2 };
+const DAY = 864e5;
+/** Price per day in paise. */
+export const dailyRate = (tier: Tier, cycle: Cycle) => PRICES[tier][cycle] / (cycle === "yearly" ? 365 : 30);
+
+export interface PendingPlan { tier: Tier; cycle: Cycle; starts_at: string; subscription_id: string; amount: number }
+export interface WsBilling {
+  plan: string; ai_tier: string | null; billing_cycle: string | null; paid_until: string | null;
+  rzp_subscription_id: string | null; sub_status: string | null; pending_plan: PendingPlan | null;
+}
+export type Quote =
+  | { kind: "current" | "pending"; message: string }
+  | { kind: "new"; charge_now: number; recurring: number; starts_at: null }
+  | { kind: "upgrade"; charge_now: number; recurring: number; starts_at: string; days_left: number }
+  | { kind: "scheduled"; charge_now: 0; recurring: number; starts_at: string };
+
+const ENDED = ["cancelling", "cancelled", "halted", "completed", "expired"];
+export const isRenewing = (ws: WsBilling) => !!ws.rzp_subscription_id && !ENDED.includes(ws.sub_status ?? "");
+export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/**
+ * What choosing tier+cycle means for this workspace right now.
+ * - No paid time left (trial, expired): a normal new plan, starting today.
+ * - Higher tier: upgrade today, pay only the difference for the days left; full price from the end date.
+ * - Same/lower tier or another cycle: nothing to pay today; the new plan starts when the paid period ends.
+ * Paid time is never lost and nothing is ever charged twice.
+ */
+export function quote(ws: WsBilling, tier: Tier, cycle: Cycle, now = Date.now()): Quote {
+  const recurring = PRICES[tier][cycle];
+  const left = ws.plan === "active" && ws.paid_until ? Date.parse(ws.paid_until) - now : 0;
+  if (left < 3600e3) return { kind: "new", charge_now: recurring, recurring, starts_at: null };
+  const curTier = (ws.ai_tier ?? "pro") as Tier;
+  const curCycle = (ws.billing_cycle === "yearly" ? "yearly" : "monthly") as Cycle;
+  const pend = ws.pending_plan;
+  if (pend) {
+    return { kind: "pending", message: `You've already chosen ${TIER_NAME[pend.tier]} (${pend.cycle}) from ${fmtDate(pend.starts_at)}. Cancel that change first to pick something else.` };
+  }
+  if (tier === curTier && cycle === curCycle && isRenewing(ws)) {
+    return { kind: "current", message: `You're already on ${TIER_NAME[tier]} (${cycle}) and it renews automatically.` };
+  }
+  const startsAt = new Date(ws.paid_until!).toISOString();
+  if (TIER_RANK[tier] > TIER_RANK[curTier]) {
+    const days = left / DAY;
+    const diff = Math.max(100, Math.round(((dailyRate(tier, cycle) - dailyRate(curTier, curCycle)) * days) / 100) * 100);
+    return { kind: "upgrade", charge_now: diff, recurring, starts_at: startsAt, days_left: Math.ceil(days) };
+  }
+  return { kind: "scheduled", charge_now: 0, recurring, starts_at: startsAt };
+}
+
+/** Cancel a Razorpay subscription: at cycle end if it has started, otherwise right away. Never throws. */
+export async function stopSub(id: string, atCycleEnd: boolean) {
+  if (atCycleEnd) {
+    try { await rzp("POST", `/subscriptions/${id}/cancel`, { cancel_at_cycle_end: 1 }); return; } catch { /* not started yet: cancel now */ }
+  }
+  await rzp("POST", `/subscriptions/${id}/cancel`, { cancel_at_cycle_end: 0 }).catch(() => {});
+}
+
+interface SubLike { id: string; status: string; start_at?: number | null; notes: Record<string, string> }
+
+/**
+ * Apply a paid upgrade or scheduled change (from Checkout verify or the webhook, whichever comes first).
+ * Safe to run twice. Returns what was done.
+ */
+export async function applyChange(workspaceId: string, sub: SubLike): Promise<{ kind: string; paid_until: string | null; starts_at?: string } | null> {
+  const kind = sub.notes?.kind;
+  if (kind !== "upgrade" && kind !== "scheduled") return null;
+  const { data: ws } = await admin.from("workspaces").select("paid_until, rzp_subscription_id, pending_plan").eq("id", workspaceId).maybeSingle();
+  if (!ws) return null;
+  const tier = sub.notes.tier as Tier, cycle = sub.notes.cycle as Cycle;
+  const previous = ws.rzp_subscription_id && ws.rzp_subscription_id !== sub.id ? ws.rzp_subscription_id as string : null;
+  if (kind === "upgrade") {
+    if (ws.rzp_subscription_id === sub.id) return { kind, paid_until: ws.paid_until }; // already applied
+    await admin.from("workspaces").update({
+      ai_tier: tier, billing_cycle: cycle, rzp_subscription_id: sub.id, sub_status: sub.status, pending_plan: null,
+    }).eq("id", workspaceId);
+    if (previous) await stopSub(previous, false);
+    await logEvent(workspaceId, "plan.upgraded", sub.id, null, { tier, cycle });
+    return { kind, paid_until: ws.paid_until };
+  }
+  const starts = sub.start_at ? new Date(sub.start_at * 1000).toISOString() : (ws.paid_until as string);
+  if ((ws.pending_plan as PendingPlan | null)?.subscription_id === sub.id) return { kind, paid_until: ws.paid_until, starts_at: starts };
+  const pending: PendingPlan = { tier, cycle, starts_at: starts, subscription_id: sub.id, amount: PRICES[tier][cycle] };
+  await admin.from("workspaces").update({ pending_plan: pending, ...(previous ? { sub_status: "cancelling" } : {}) }).eq("id", workspaceId);
+  if (previous) await stopSub(previous, true); // the old plan runs to its end, then stops
+  await logEvent(workspaceId, "plan.change_scheduled", sub.id, null, pending);
+  return { kind, paid_until: ws.paid_until, starts_at: starts };
 }

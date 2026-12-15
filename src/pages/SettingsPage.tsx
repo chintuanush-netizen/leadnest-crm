@@ -87,6 +87,12 @@ export default function SettingsPage() {
     catch (e) { alert(e instanceof Error ? e.message : "Could not cancel"); }
   }
 
+  async function cancelChange() {
+    if (!confirm("Cancel the plan change? Nothing is charged, and your current plan stays until its end date (it won't renew).")) return;
+    try { const r = await billing<{ message: string }>({ action: "cancel_change", workspace_id: ws.id }); await refresh(); flash(r.message); }
+    catch (e) { alert(e instanceof Error ? e.message : "Could not cancel the change"); }
+  }
+
   return (
     <div className="page narrow-page">
       <header className="page-head"><h1>Settings</h1>{msg && <span className="pill green">{msg}</span>}</header>
@@ -165,12 +171,19 @@ export default function SettingsPage() {
                         : `${ws.rzp_subscription_id ? "Renews" : "Paid until"} ${new Date(ws.paid_until).toLocaleDateString("en-IN", { dateStyle: "medium" })}.`) : ""}</>
                   : plan.label + "."}
             </p>
+            {ws.plan === "active" && ws.pending_plan && (
+              <p className="notice small">
+                Next: <b>{PLANS.find((p) => p.tier === ws.pending_plan!.tier)?.name} ({ws.pending_plan.cycle})</b> from {new Date(ws.pending_plan.starts_at).toLocaleDateString("en-IN", { dateStyle: "medium" })},
+                {" "}₹{(ws.pending_plan.amount / 100).toLocaleString("en-IN")}/{ws.pending_plan.cycle === "yearly" ? "year" : "month"}, renews automatically.
+                {!isApp && <> <button className="link small" onClick={cancelChange}>Cancel this change</button></>}
+              </p>
+            )}
             {usage && (
               <p className="muted small">Team: {usage.seats_used} / {usage.seats_limit} members · Lead sources: {usage.sources_used} / {usage.sources_limit >= 1000 ? "unlimited" : usage.sources_limit}</p>
             )}
             {!isApp && <div className="row gap wrap">
               <button className="btn primary" onClick={() => setPicking(true)}>{ws.plan === "active" ? "Change plan" : "Choose a plan"}</button>
-              {ws.rzp_subscription_id && ws.sub_status !== "cancelling" && ws.sub_status !== "cancelled" && (
+              {ws.rzp_subscription_id && !ws.pending_plan && ws.sub_status !== "cancelling" && ws.sub_status !== "cancelled" && (
                 <button className="link small" onClick={cancelRenewal}>Turn off auto-renew</button>
               )}
               <a className="link small" href={contactLink(ws, "ask about my plan")} target="_blank" rel="noreferrer">Questions? WhatsApp us</a>

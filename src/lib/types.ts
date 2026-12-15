@@ -16,6 +16,8 @@ export interface Workspace {
   billing_cycle?: "monthly" | "yearly" | null;
   sub_status?: string | null;
   rzp_subscription_id?: string | null;
+  /** A plan already paid for that starts when the current period ends */
+  pending_plan?: { tier: "starter" | "pro" | "business"; cycle: "monthly" | "yearly"; starts_at: string; subscription_id: string; amount: number } | null;
   role: Role;
 }
 

@@ -46,7 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!uid) { setWorkspaces([]); setWsReady(true); return; }
     const { data } = await supabase.from("workspace_members")
-      .select("role, workspaces(id, name, plan, trial_ends_at, paid_until, auto_assign, ai_tier, ai_autoscore, billing_cycle, sub_status, rzp_subscription_id)")
+      .select("role, workspaces(id, name, plan, trial_ends_at, paid_until, auto_assign, ai_tier, ai_autoscore, billing_cycle, sub_status, rzp_subscription_id, pending_plan)")
       .eq("user_id", uid);
     const list: Workspace[] = ((data ?? []) as any[])
       .filter((r) => r.workspaces)

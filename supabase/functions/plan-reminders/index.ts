@@ -69,12 +69,13 @@ Deno.serve(async (req) => {
 
   const today = istDate(Date.now());
   const { data: wss } = await admin.from("workspaces")
-    .select("id, name, plan, trial_ends_at, paid_until, rzp_subscription_id, sub_status").in("plan", ["trial", "active"]);
+    .select("id, name, plan, trial_ends_at, paid_until, rzp_subscription_id, sub_status, pending_plan").in("plan", ["trial", "active"]);
 
   const jobs: { ws: string; wsName: string; kind: Kind; trial: boolean; end: string; to: { email: string; name: string }[] }[] = [];
   for (const w of wss ?? []) {
     const trial = w.plan === "trial";
     // Auto-renewing subscriptions are charged by Razorpay; no reminder needed
+    if (!trial && w.pending_plan) continue; // next plan already paid for
     if (!trial && w.rzp_subscription_id && !["cancelling", "cancelled", "halted", "completed", "pending"].includes(w.sub_status ?? "")) continue;
     const endIso = trial ? w.trial_ends_at : w.paid_until;
     if (!endIso) continue;

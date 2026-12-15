@@ -2,7 +2,7 @@
 // Razorpay dashboard → Settings → Webhooks → URL: <project>/functions/v1/razorpay-webhook,
 // secret = RAZORPAY_WEBHOOK_SECRET, events: subscription.* and payment.failed.
 import { admin, json } from "../_shared/leads.ts";
-import { activate, type Cycle, hmacHex, safeEqual, type Tier } from "../_shared/billing.ts";
+import { activate, applyChange, type Cycle, hmacHex, safeEqual, type Tier } from "../_shared/billing.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: true });
@@ -25,10 +25,14 @@ Deno.serve(async (req) => {
   if (dup?.code === "23505") return json({ ok: true, duplicate: true });
   if (!wsId || !sub) return json({ ok: true });
 
-  const { data: ws } = await admin.from("workspaces").select("rzp_subscription_id").eq("id", wsId).maybeSingle();
+  const { data: ws } = await admin.from("workspaces").select("rzp_subscription_id, pending_plan").eq("id", wsId).maybeSingle();
   const current = ws?.rzp_subscription_id === sub.id;
 
   switch (event) {
+    case "subscription.authenticated":
+      // Upgrade paid / next plan chosen, even if the browser closed before Checkout confirmed it.
+      await applyChange(wsId, sub);
+      break;
     case "subscription.activated":
     case "subscription.charged":
     case "subscription.resumed":
@@ -41,6 +45,11 @@ Deno.serve(async (req) => {
     case "subscription.completed":
       // Access continues until paid_until; the app locks itself after that.
       if (current) await admin.from("workspaces").update({ sub_status: sub.status }).eq("id", wsId);
+      // A plan change waiting for the end of the period was stopped: forget it.
+      if (["subscription.cancelled", "subscription.halted", "subscription.completed"].includes(event)
+          && (ws?.pending_plan as { subscription_id?: string } | null)?.subscription_id === sub.id) {
+        await admin.from("workspaces").update({ pending_plan: null }).eq("id", wsId);
+      }
       break;
   }
   return json({ ok: true });

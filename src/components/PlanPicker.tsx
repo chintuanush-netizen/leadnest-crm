@@ -53,96 +53,171 @@ export default function PlanPicker(props: { onClose: () => void; onPaid: () => v
   return <PlanPickerWeb {...props} />;
 }
 
+type Quote =
+  | { kind: "current" | "pending"; message: string }
+  | { kind: "new"; charge_now: number; recurring: number; starts_at: null }
+  | { kind: "upgrade"; charge_now: number; recurring: number; starts_at: string; days_left: number }
+  | { kind: "scheduled"; charge_now: 0; recurring: number; starts_at: string };
+type Quotes = Record<Tier, Record<Cycle, Quote>>;
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const rupees = (paise: number) => inr(Math.round(paise / 100));
+const per = (c: Cycle) => (c === "yearly" ? "year" : "month");
+
+/** Button text for a plan, from the server's quote. */
+function actionLabel(q: Quote | undefined, name: string, cycle: Cycle, sameTier: boolean, isCurrent: boolean): string {
+  if (!q) return "…";
+  if (isCurrent && q.kind === "scheduled") return `Set up auto-renew from ${day(q.starts_at)}`;
+  if (isCurrent && (q.kind === "current" || q.kind === "pending")) return "Current plan";
+  switch (q.kind) {
+    case "current": return "Current plan";
+    case "pending": return "Change already scheduled";
+    case "new": return `Choose ${name}`;
+    case "upgrade": return `Upgrade · pay ${rupees(q.charge_now)} today`;
+    case "scheduled": return sameTier ? `Switch to ${cycle} from ${day(q.starts_at)}` : `Switch to ${name} on ${day(q.starts_at)}`;
+  }
+}
+
 function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () => void }) {
   const { current, session } = useSession();
   const ws = current!;
   const [cycle, setCycle] = useState<Cycle>(ws.billing_cycle === "yearly" ? "yearly" : "monthly");
-  const [busy, setBusy] = useState<Tier | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [ready, setReady] = useState<boolean | null>(null);
-  const currentTier = ws.plan === "active" ? ws.ai_tier : null;
-  // While a paid plan is running nothing can be bought here (upgrades go through Leadnest), so no one pays twice
-  const daysLeft = ws.plan === "active" && ws.paid_until ? (Date.parse(ws.paid_until) - Date.now()) / 864e5 : 0;
+  const [quotes, setQuotes] = useState<Quotes | null>(null);
+  const [confirming, setConfirming] = useState<Tier | null>(null);
+
+  const paidActive = ws.plan === "active" && !!ws.paid_until && Date.parse(ws.paid_until) > Date.now();
+  const currentTier = paidActive ? (ws.ai_tier ?? "pro") : null;
+  const curName = PLANS.find((x) => x.tier === currentTier)?.name ?? "Pro";
   const renewing = !!ws.rzp_subscription_id && !["cancelling", "cancelled", "halted", "completed"].includes(ws.sub_status ?? "");
-  const locked = daysLeft > 0 && (renewing || daysLeft > 7);
 
-  useEffect(() => { billing<{ ready: boolean }>({ action: "status" }).then((s) => setReady(s.ready), () => setReady(false)); }, []);
+  const loadQuotes = () => billing<{ quotes: Quotes }>({ action: "quotes", workspace_id: ws.id })
+    .then((r) => setQuotes(r.quotes), (e) => setError(e instanceof Error ? e.message : "Could not load prices"));
+  useEffect(() => {
+    billing<{ ready: boolean }>({ action: "status" }).then((s) => setReady(s.ready), () => setReady(false));
+    loadQuotes();
+  }, []);
 
-  async function choose(tier: Tier) {
-    setError(""); setBusy(tier);
+  async function pay(tier: Tier) {
+    const q = quotes?.[tier][cycle];
+    if (!q || "message" in q) return;
+    setError(""); setBusy(true);
     try {
       await loadCheckout();
-      const { subscription_id, key_id } = await billing<{ subscription_id: string; key_id: string }>({ action: "subscribe", workspace_id: ws.id, tier, cycle });
+      const { subscription_id, key_id } = await billing<{ subscription_id: string; key_id: string }>({
+        action: "subscribe", workspace_id: ws.id, tier, cycle, expect: q.charge_now,
+      });
       const plan = PLANS.find((p) => p.tier === tier)!;
+      const description = q.kind === "upgrade" ? `Upgrade to ${plan.name}: ${rupees(q.charge_now)} today`
+        : q.kind === "scheduled" ? `${plan.name} (${cycle}) from ${day(q.starts_at)}: nothing to pay today`
+        : `${plan.name} plan · ${cycle}`;
       const rzp = new (window as any).Razorpay({
         key: key_id,
         subscription_id,
         name: "Leadnest CRM",
-        description: `${plan.name} plan · ${cycle === "monthly" ? "monthly" : "yearly"}`,
+        description,
         image: `${location.origin}/icon-192.png`,
         prefill: { email: session?.user.email ?? "" },
         notes: { workspace: ws.name },
         theme: { color: "#FF3131" },
         handler: async (r: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) => {
           try {
-            const res = await billing<{ paid_until: string }>({
+            const res = await billing<{ kind: string; paid_until: string | null; starts_at?: string }>({
               action: "verify", workspace_id: ws.id,
               payment_id: r.razorpay_payment_id, subscription_id: r.razorpay_subscription_id, signature: r.razorpay_signature,
             });
-            setDone(`Payment successful. Your ${plan.name} plan is active until ${new Date(res.paid_until).toLocaleDateString("en-IN", { dateStyle: "medium" })}.`);
+            setDone(
+              res.kind === "upgrade" ? `Done! You're on ${plan.name} now. From ${day(res.paid_until!)} it renews at ${rupees(q.recurring)}/${per(cycle)}.`
+              : res.kind === "scheduled" ? `Done! Your current plan continues until ${day(res.paid_until!)}, then ${plan.name} (${cycle}) starts at ${rupees(q.recurring)}/${per(cycle)}.`
+              : `Payment successful. Your ${plan.name} plan is active until ${day(res.paid_until!)}.`,
+            );
             onPaid();
           } catch (e) { setError(e instanceof Error ? e.message : "Could not confirm the payment"); }
-          setBusy(null);
+          setBusy(false); setConfirming(null);
         },
-        modal: { ondismiss: () => setBusy(null) },
+        modal: { ondismiss: () => setBusy(false) },
       });
-      rzp.on("payment.failed", (r: any) => { setError(r?.error?.description ?? "Payment failed. Please try again."); setBusy(null); });
+      rzp.on("payment.failed", (r: any) => { setError(r?.error?.description ?? "Payment failed. Please try again."); setBusy(false); });
       rzp.open();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
-      setBusy(null);
+      setBusy(false);
+      loadQuotes(); // the price may have changed
     }
   }
+
+  const confirmQ = confirming ? quotes?.[confirming][cycle] : null;
+  const confirmPlan = PLANS.find((p) => p.tier === confirming);
 
   return (
     <div className="modal-backdrop" onClick={busy ? undefined : onClose}>
       <div className="modal card plans-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Choose a plan">
         <div className="row between">
-          <h2>Choose your plan</h2>
+          <h2>{paidActive ? "Change your plan" : "Choose your plan"}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
-        <div className="cycle-toggle" role="tablist">
-          <button className={cycle === "monthly" ? "on" : ""} onClick={() => setCycle("monthly")}>Monthly</button>
-          <button className={cycle === "yearly" ? "on" : ""} onClick={() => setCycle("yearly")}>Yearly <span className="save">2 months free</span></button>
-        </div>
 
-        {done ? <div className="notice ok">{done}</div> : (
+        {done ? <><div className="notice ok">{done}</div><button className="btn primary" onClick={onClose}>Close</button></> : confirmQ && confirmPlan && !("message" in confirmQ) ? (
+          <div className="plan-confirm">
+            <h3>{confirmQ.kind === "upgrade" ? `Upgrade to ${confirmPlan.name}` : confirmQ.kind === "scheduled" ? (confirming === currentTier && cycle === (ws.billing_cycle === "yearly" ? "yearly" : "monthly") ? `Auto-renew ${confirmPlan.name} (${cycle})` : `Switch to ${confirmPlan.name} (${cycle})`) : `${confirmPlan.name} plan (${cycle})`}</h3>
+            <table className="plan-confirm-table"><tbody>
+              <tr><td>Pay today</td><td><b>{rupees(confirmQ.charge_now)}</b></td></tr>
+              {confirmQ.kind === "upgrade" && <tr><td colSpan={2} className="muted small">
+                The price difference for the {confirmQ.days_left} days left on your {curName} plan. {confirmPlan.name} features start right away.
+              </td></tr>}
+              {confirmQ.kind === "scheduled" && <tr><td colSpan={2} className="muted small">
+                You keep {curName} until {day(confirmQ.starts_at)}. Razorpay asks you to approve the new plan now; the first charge is on that date.
+              </td></tr>}
+              <tr><td>{confirmQ.starts_at ? `From ${day(confirmQ.starts_at)}` : "Then"}</td><td>{rupees(confirmQ.recurring)}/{per(cycle)}, renews automatically</td></tr>
+            </tbody></table>
+            {error && <div className="notice error small">{error}</div>}
+            <div className="row gap wrap">
+              <button className="btn primary" disabled={busy} onClick={() => pay(confirming!)}>
+                {busy ? "Opening payment…" : confirmQ.charge_now > 0 ? `Pay ${rupees(confirmQ.charge_now)}` : "Confirm, nothing to pay today"}
+              </button>
+              <button className="btn ghost" disabled={busy} onClick={() => { setConfirming(null); setError(""); }}>Back</button>
+            </div>
+            <p className="muted small">Prices exclusive of GST. Cancel any time from Settings.</p>
+          </div>
+        ) : (
           <>
+            <div className="cycle-toggle" role="tablist">
+              <button className={cycle === "monthly" ? "on" : ""} onClick={() => setCycle("monthly")}>Monthly</button>
+              <button className={cycle === "yearly" ? "on" : ""} onClick={() => setCycle("yearly")}>Yearly <span className="save">2 months free</span></button>
+            </div>
             {ready === false && (
               <div className="notice warn small">Online payment is being set up. To subscribe now, <a href={contactLink(ws, "subscribe to a plan")} target="_blank" rel="noreferrer">message Leadnest on WhatsApp</a>.</div>
             )}
             {error && <div className="notice error small">{error}</div>}
-            {locked && (
+            {paidActive && (
               <div className="notice small">
-                You're on the <b>{PLANS.find((x) => x.tier === currentTier)?.name ?? "Pro"}</b> plan{renewing ? ", renewing automatically" : ` until ${new Date(ws.paid_until!).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}.
-                {" "}To upgrade, <a href={contactLink(ws, "upgrade my plan")} target="_blank" rel="noreferrer">message Leadnest on WhatsApp</a> and we'll switch you without charging twice.
+                You're on <b>{curName}</b>{ws.billing_cycle ? ` (${ws.billing_cycle})` : ""}, {renewing && !ws.pending_plan ? "renews" : "paid until"} {day(ws.paid_until!)}.
+                {ws.pending_plan
+                  ? <> Next: <b>{PLANS.find((x) => x.tier === ws.pending_plan!.tier)?.name} ({ws.pending_plan.cycle})</b> from {day(ws.pending_plan.starts_at)}. To pick something else, cancel that change in Settings first.</>
+                  : <> Upgrades start now and you pay only the difference for the days left. Downgrades and billing changes start on {day(ws.paid_until!)}, with nothing to pay today.</>}
               </div>
             )}
             <div className="plans-grid">
               {PLANS.map((p) => {
                 const price = cycle === "monthly" ? p.monthly : p.yearly;
-                const isCurrent = currentTier === p.tier && daysLeft > 0;
+                const q = quotes?.[p.tier][cycle];
+                const blocked = !q || "message" in q;
+                const isCurrent = currentTier === p.tier && (ws.billing_cycle === "yearly" ? "yearly" : "monthly") === cycle;
                 return (
-                  <div key={p.tier} className={`plan-card ${p.popular ? "popular" : ""}`}>
-                    {p.popular && <span className="plan-badge">Most popular</span>}
+                  <div key={p.tier} className={`plan-card ${p.popular ? "popular" : ""} ${isCurrent ? "current" : ""}`}>
+                    {isCurrent ? <span className="plan-badge current">Your plan</span> : p.popular && <span className="plan-badge">Most popular</span>}
                     <h3>{p.name}</h3>
                     <p className="muted small">{p.for}</p>
-                    <div className="plan-price">{inr(price)}<span className="muted small">/{cycle === "monthly" ? "month" : "year"}</span></div>
+                    <div className="plan-price">{inr(price)}<span className="muted small">/{per(cycle)}</span></div>
                     <p className="muted small plan-sub">{cycle === "yearly" ? `= ${inr(Math.round(p.yearly / 12))}/month, billed yearly` : `or ${inr(p.yearly)}/year (2 months free)`}</p>
                     <ul>{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
-                    <button className={`btn block ${p.popular ? "primary" : ""}`} disabled={!!busy || ready === false || locked} onClick={() => choose(p.tier)}>
-                      {isCurrent ? (locked ? "Current plan" : `Renew ${p.name}`) : busy === p.tier ? "Opening payment…" : locked ? (PLANS.findIndex((x) => x.tier === p.tier) > PLANS.findIndex((x) => x.tier === currentTier) ? "Upgrade via WhatsApp" : "Not available") : `Choose ${p.name}`}
+                    <button className={`btn block ${p.popular && !blocked ? "primary" : ""}`} disabled={busy || ready === false || blocked}
+                      title={q && "message" in q ? q.message : undefined}
+                      onClick={() => { setError(""); setConfirming(p.tier); }}>
+                      {actionLabel(q, p.name, cycle, currentTier === p.tier, isCurrent)}
                     </button>
                   </div>
                 );
