@@ -125,7 +125,7 @@ export default function SettingsPage() {
               <input type="checkbox" checked={ws.ai_autoscore !== false} onChange={toggleAutoScore} />
               <span><b>AI-score new leads automatically</b><br /><span className="muted small">Every new lead gets Hot / Warm / Cold, a one-line summary and a next step within about 5 minutes.</span></span>
             </label>
-            <button type="button" className="link small" onClick={() => { showGettingStarted(ws.id); flash("Setup checklist is back on the Leads page"); }}>Show the setup checklist again</button>
+            <button type="button" className="link small" onClick={() => { showGettingStarted(ws.id); flash("Setup checklist is back on the Overview page"); }}>Show the setup checklist again</button>
           </form>
 
           <section className="card">

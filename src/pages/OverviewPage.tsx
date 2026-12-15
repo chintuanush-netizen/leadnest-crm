@@ -7,6 +7,7 @@ import { planState, contactLink } from "../lib/plan";
 import { PERIODS, TREND_SOURCES, fmtMinutes, type OverviewData, type Period } from "../lib/overview";
 import { PLANS } from "../components/PlanPicker";
 import type { Project } from "../lib/types";
+import GettingStarted from "../components/GettingStarted";
 
 const PERIOD_KEY = "ln-overview-period";
 const SRC_LABEL: Record<string, string> = { ...SOURCES, other: "Other" };
@@ -66,6 +67,8 @@ export default function OverviewPage() {
           )}
         </div>
       </header>
+
+      <GettingStarted onAddLead={() => navigate("/?add=1")} />
 
       {!data ? <div className="card"><div className="spinner" /></div> : (
         <div className={`ov-body ${loading ? "dim" : ""}`}>

@@ -10,7 +10,6 @@ import { AiError, scoreLeads } from "../lib/ai";
 import AddLeadModal from "../components/AddLeadModal";
 import ImportModal from "../components/ImportModal";
 import ExportModal from "../components/ExportModal";
-import GettingStarted from "../components/GettingStarted";
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const SIZE_KEY = "ln-leads-page-size";
@@ -39,7 +38,7 @@ export default function LeadsPage() {
   const [pageSize, setPageSize] = useState<number>(savedSize);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => new URLSearchParams(location.search).get("add") === "1");
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -255,8 +254,6 @@ export default function LeadsPage() {
           <button className="btn primary" onClick={() => setAdding(true)}>+ Add lead</button>
         </div>
       </header>
-
-      <GettingStarted onAddLead={() => setAdding(true)} />
 
       {aiMsg && <div className="notice ai-note small"><span className="ai-mark">✦</span> {aiMsg}</div>}
 
