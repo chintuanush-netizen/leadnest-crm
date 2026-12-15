@@ -11,6 +11,8 @@ import ThemeSwitch from "../components/ThemeSwitch";
 import DeleteAccountCard from "../components/DeleteAccountCard";
 import NotificationsCard from "../components/NotificationsCard";
 import { contactLink, planState } from "../lib/plan";
+import MobileNumberCard from "../components/MobileNumberCard";
+import { accountLabel, PHONE_LOGIN } from "../lib/phone";
 
 export default function SettingsPage() {
   const { current, isAdmin, refresh, session } = useSession();
@@ -191,8 +193,10 @@ export default function SettingsPage() {
           </section>
         </>
       )}
+      {PHONE_LOGIN && <MobileNumberCard />}
+
       <section className="card signout-card">
-        <span className="muted small">Signed in as <b>{session?.user.email}</b></span>
+        <span className="muted small">Signed in as <b>{accountLabel(session)}</b></span>
         <button className="btn ghost" onClick={() => signOut()}>Sign out</button>
       </section>
       <DeleteAccountCard />

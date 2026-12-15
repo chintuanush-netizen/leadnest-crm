@@ -32,7 +32,7 @@ export const fmtDateTime = (iso: string) =>
 export const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 
 export const memberName = (m?: Member | null) =>
-  m ? (m.profiles?.full_name || m.profiles?.email || "Teammate") : "Unassigned";
+  m ? (m.profiles?.full_name || m.profiles?.email || m.profiles?.phone || "Teammate") : "Unassigned";
 
 export function toCsv(rows: Record<string, unknown>[]): string {
   if (!rows.length) return "";

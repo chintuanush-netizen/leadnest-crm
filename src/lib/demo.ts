@@ -343,7 +343,15 @@ const auth = {
   signOut: async () => { setAuth(null, "SIGNED_OUT"); return { error: null }; },
   signInWithPassword: async () => { setAuth(session, "SIGNED_IN"); return { data: { session }, error: null }; },
   signUp: async () => { setAuth(session, "SIGNED_IN"); return { data: { session, user: session.user }, error: null }; },
-  signInWithOtp: async () => { setAuth(session, "SIGNED_IN"); return { data: {}, error: null }; },
+  // email link signs in at once; phone waits for the code (demo code: 123456)
+  signInWithOtp: async (o: any) => { if (!o?.phone) setAuth(session, "SIGNED_IN"); return { data: {}, error: null }; },
+  verifyOtp: async (o: any) => {
+    if (o.token !== "123456") return { data: {}, error: { message: "Token has expired or is invalid" } };
+    if (o.type === "phone_change") { session.user.phone = o.phone.replace(/\D/g, ""); setAuth(session, "USER_UPDATED"); }
+    else setAuth(session, "SIGNED_IN");
+    return { data: { session }, error: null };
+  },
+  refreshSession: async () => ({ data: { session: current }, error: null }),
   resetPasswordForEmail: async () => ({ data: {}, error: null }),
   updateUser: async () => ({ data: { user: session.user }, error: null }),
 };

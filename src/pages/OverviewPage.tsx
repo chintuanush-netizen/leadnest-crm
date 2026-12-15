@@ -9,6 +9,7 @@ import { PERIODS, TREND_SOURCES, fmtMinutes, type Custom, type OverviewData, typ
 import { PLANS } from "../components/PlanPicker";
 import type { Project } from "../lib/types";
 import GettingStarted from "../components/GettingStarted";
+import AddMobilePrompt from "../components/AddMobilePrompt";
 
 const PERIOD_KEY = "ln-overview-period";
 const CUSTOM_KEY = "ln-overview-custom";
@@ -100,6 +101,7 @@ export default function OverviewPage() {
         </div>
       )}
 
+      <AddMobilePrompt />
       <GettingStarted onAddLead={() => navigate("/?add=1")} />
 
       {!data ? <div className="card"><div className="spinner" /></div> : (

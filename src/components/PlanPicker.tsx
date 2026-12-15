@@ -120,7 +120,7 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
         name: "Leadnest CRM",
         description,
         image: `${location.origin}/icon-192.png`,
-        prefill: { email: session?.user.email ?? "" },
+        prefill: { email: session?.user.email ?? "", contact: session?.user.phone ? `+${session.user.phone.replace(/\D/g, "")}` : "" },
         notes: { workspace: ws.name },
         theme: { color: "#FF3131" },
         handler: async (r: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) => {

@@ -38,7 +38,7 @@ export default function DeleteAccountCard() {
             {!preview && !error && <div className="spinner" />}
             {preview && (
               <>
-                <p className="small">This permanently deletes <b>{preview.email}</b> and:</p>
+                <p className="small">This permanently deletes <b>{preview.email || "your account"}</b> and:</p>
                 <ul className="small del-list">
                   {preview.owned.map((w) => (
                     <li key={w.id}><b>{w.name}</b>: {w.leads.toLocaleString("en-IN")} lead{w.leads === 1 ? "" : "s"}{w.members > 1 ? `, and ${w.members - 1} teammate${w.members === 2 ? "" : "s"} will lose access` : ""}</li>

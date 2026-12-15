@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { Logo } from "../components/Layout";
+import PhoneOtp from "../components/PhoneOtp";
+import { PHONE_LOGIN } from "../lib/phone";
 
 export default function AuthPage({ inviteMode }: { inviteMode: boolean }) {
   const [mode, setMode] = useState<"signin" | "signup">(inviteMode ? "signup" : "signin");
+  const [method, setMethod] = useState<"phone" | "email">(PHONE_LOGIN ? "phone" : "email");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,9 +61,29 @@ export default function AuthPage({ inviteMode }: { inviteMode: boolean }) {
           <li>Status pipeline from enquiry to booking</li>
         </ul>
       </div>
-      <form className="auth-card card" onSubmit={submit}>
-        <h2>{mode === "signup" ? "Create your account" : "Sign in"}</h2>
-        {inviteMode && <p className="muted small">Sign in or create an account with the email your invite was sent to.</p>}
+      <div className="auth-card card">
+        {PHONE_LOGIN && (
+          <>
+            <h2>{inviteMode ? "Join your team" : "Welcome to Leadnest CRM"}</h2>
+            {inviteMode && <p className="muted small">Use the mobile number or email your invite was sent to.</p>}
+            <div className="auth-tabs" role="tablist">
+              <button type="button" className={method === "phone" ? "on" : ""} onClick={() => { setMethod("phone"); setMsg(null); }}>Mobile number</button>
+              <button type="button" className={method === "email" ? "on" : ""} onClick={() => { setMethod("email"); setMsg(null); }}>Email</button>
+            </div>
+          </>
+        )}
+        {PHONE_LOGIN && method === "phone" ? (
+          <>
+            <PhoneOtp mode="signin" submitLabel="Continue with OTP" />
+            <p className="muted small center">
+              New here? The same OTP creates your account and starts your free trial.
+              By continuing you agree to our <a href="/terms.html" target="_blank" rel="noreferrer">Terms</a> and <a href="https://leadnestmarketingco.com/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.
+            </p>
+          </>
+        ) : (
+        <form className="auth-email" onSubmit={submit}>
+        {!PHONE_LOGIN && <h2>{mode === "signup" ? "Create your account" : "Sign in"}</h2>}
+        {inviteMode && !PHONE_LOGIN && <p className="muted small">Sign in or create an account with the email your invite was sent to.</p>}
         {mode === "signup" && (
           <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
         )}
@@ -82,6 +105,8 @@ export default function AuthPage({ inviteMode }: { inviteMode: boolean }) {
           </button>
         </p>
       </form>
+        )}
+      </div>
     </div>
   );
 }

@@ -54,7 +54,7 @@ export interface Project { id: string; name: string; location: string | null }
 export interface Member {
   user_id: string;
   role: Role;
-  profiles: { email: string; full_name: string | null } | null;
+  profiles: { email: string | null; phone?: string | null; full_name: string | null } | null;
 }
 
 export interface Integration {
@@ -82,4 +82,4 @@ export interface Activity {
   created_at: string;
 }
 
-export interface Invite { id: string; email: string; role: Role; token: string; created_at: string; accepted_at: string | null }
+export interface Invite { id: string; email: string | null; phone?: string | null; role: Role; token: string; created_at: string; accepted_at: string | null }

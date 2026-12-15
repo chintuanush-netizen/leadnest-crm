@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
 import { contactLink, planState } from "../lib/plan";
+import { accountLabel } from "../lib/phone";
 import logoDark from "../assets/leadnest-logo.webp";
 import logoWhite from "../assets/leadnest-logo-white.webp";
 import logoMark from "../assets/leadnest-mark.png";
@@ -102,7 +103,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               ? <a className={`trial ${plan.tone}`} href="/settings?plans=1">{plan.label} · Upgrade</a>
               : <div className={`trial ${plan.tone}`}>{plan.label}</div>
           )}
-          <div className="muted small ellipsis" title={session?.user.email}>{session?.user.email}</div>
+          <div className="muted small ellipsis" title={accountLabel(session)}>{accountLabel(session)}</div>
           <button className="link" onClick={() => signOut()}>Sign out</button>
           <span className="muted tiny-ver">Leadnest CRM</span>
         </div>

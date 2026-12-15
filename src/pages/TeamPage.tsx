@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import type { Invite, Role } from "../lib/types";
 import { memberName, timeAgo } from "../lib/format";
+import { e164, prettyPhone, tenDigits } from "../lib/phone";
 
 const ROLE_HELP: Record<Role, string> = {
   owner: "Full control, billing",
@@ -31,8 +32,11 @@ export default function TeamPage() {
   async function invite(e: FormEvent) {
     e.preventDefault();
     setError("");
+    const raw = email.trim();
+    const ten = raw.includes("@") ? null : tenDigits(raw);
+    if (!raw.includes("@") && !ten) return setError("Enter an email address or a 10-digit Indian mobile number");
     const { data, error } = await supabase.from("workspace_invites")
-      .insert({ workspace_id: wsId, email: email.trim().toLowerCase(), role, invited_by: session!.user.id })
+      .insert({ workspace_id: wsId, ...(ten ? { phone: e164(ten) } : { email: raw.toLowerCase() }), role, invited_by: session!.user.id })
       .select("*").single();
     if (error) return setError(error.message);
     setLastLink(inviteLink(data.token));
@@ -66,7 +70,7 @@ export default function TeamPage() {
       </header>
 
       <form className="card invite-form" onSubmit={invite}>
-        <input type="email" placeholder="teammate@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input placeholder="Email or mobile number" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
         <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
           <option value="agent">Sales agent</option>
           <option value="admin">Admin</option>
@@ -75,7 +79,7 @@ export default function TeamPage() {
       </form>
       {lastLink && (
         <div className="notice ok">
-          Invite created. Send this link to your teammate on WhatsApp or email:
+          Invite created. Send this link to your teammate on WhatsApp or email. They join by signing in with the same email or mobile number:
           <div className="row gap"><code className="grow">{lastLink}</code>
             <button className="btn small" onClick={() => navigator.clipboard.writeText(lastLink)}>Copy</button>
           </div>
@@ -89,7 +93,7 @@ export default function TeamPage() {
             <span className="avatar">{memberName(m).charAt(0).toUpperCase()}</span>
             <div className="grow">
               <b>{memberName(m)}</b>{m.user_id === session!.user.id && <span className="muted"> (you)</span>}
-              <div className="muted small">{m.profiles?.email}</div>
+              <div className="muted small">{m.profiles?.email || prettyPhone(m.profiles?.phone)}</div>
             </div>
             {m.role === "owner" || m.user_id === session!.user.id ? (
               <span className="muted small" title={ROLE_HELP[m.role]}>{m.role}</span>
@@ -112,8 +116,8 @@ export default function TeamPage() {
           <section className="card flush">
             {invites.map((i) => (
               <div key={i.id} className="member-row">
-                <span className="avatar muted-bg">✉</span>
-                <div className="grow"><b>{i.email}</b><div className="muted small">{i.role} · invited {timeAgo(i.created_at)}</div></div>
+                <span className="avatar muted-bg">{i.phone ? "☏" : "✉"}</span>
+                <div className="grow"><b>{i.email || prettyPhone(i.phone)}</b><div className="muted small">{i.role} · invited {timeAgo(i.created_at)}</div></div>
                 <button className="btn small" onClick={() => navigator.clipboard.writeText(inviteLink(i.token))}>Copy link</button>
                 <button className="link danger small" onClick={() => revoke(i.id)}>Revoke</button>
               </div>

@@ -63,7 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refreshMembers = useCallback(async () => {
     if (!current) { setMembers([]); return; }
     const { data } = await supabase.from("workspace_members")
-      .select("user_id, role, profiles(email, full_name)")
+      .select("user_id, role, profiles(email, phone, full_name)")
       .eq("workspace_id", current.id);
     setMembers((data ?? []) as unknown as Member[]);
   }, [current?.id]);
