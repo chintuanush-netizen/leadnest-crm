@@ -12,7 +12,7 @@ export async function initNative() {
   const [{ App }, { SplashScreen }] = await Promise.all([import("@capacitor/app"), import("@capacitor/splash-screen")]);
   App.addListener("backButton", ({ canGoBack }) => {
     // close an open drawer/modal first, like the Escape key
-    const open = document.querySelector(".drawer-backdrop, .modal-backdrop");
+    const open = document.querySelector(".modal-backdrop, .drawer-backdrop, .menu-backdrop");
     if (open) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); (open as HTMLElement).click(); return; }
     if (canGoBack && location.pathname !== "/") history.back();
     else App.exitApp();

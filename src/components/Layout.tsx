@@ -1,12 +1,13 @@
 import { signOut } from "../lib/signout";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { initPush } from "../lib/native";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
 import { contactLink, planState } from "../lib/plan";
 import logoDark from "../assets/leadnest-logo.webp";
 import logoWhite from "../assets/leadnest-logo-white.webp";
+import logoMark from "../assets/leadnest-mark.png";
 import { useTheme } from "../lib/theme";
 import ThemeSwitch from "./ThemeSwitch";
 import FollowUpWatcher, { useFollowUpCount } from "./FollowUpWatcher";
@@ -32,6 +33,18 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (uid) initPush(async (token) => { await supabase.rpc("register_push_token", { p_token: token, p_platform: "android" }); }).catch(() => {});
   }, [uid]);
 
+  // Phones: the menu lives in a panel behind the ☰ button
+  const [menuOpen, setMenuOpen] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { setMenuOpen(false); }, [loc.pathname, loc.search]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("menu-open");
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("menu-open"); };
+  }, [menuOpen]);
+
   const nav = [
     { to: "/overview", label: "Overview", icon: "◧", show: true },
     { to: "/", label: "Leads", icon: "◉", show: true },
@@ -43,10 +56,30 @@ export default function Layout({ children }: { children: ReactNode }) {
     { to: "/admin", label: "Admin", icon: "▣", show: isPlatformAdmin },
   ].filter((n) => n.show);
 
+  const here = nav.find((n) => (n.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(n.to)));
+
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <Logo />
+      <header className="mobile-bar">
+        <Link to="/" className="mobile-logo" aria-label="Leads"><img src={logoMark} alt="" /></Link>
+        <div className="mobile-title">
+          <b className="ellipsis">{current?.name ?? "Leadnest CRM"}</b>
+          <span className="muted">Leadnest CRM{here ? ` · ${here.label}` : ""}</span>
+        </div>
+        <Link to="/followups" className="mobile-icon-btn" aria-label={`Follow-ups${dueCount ? `: ${dueCount} due` : ""}`}>
+          <span aria-hidden>◷</span>{dueCount ? <span className="dot-badge">{dueCount > 99 ? "99+" : dueCount}</span> : null}
+        </Link>
+        <button className="mobile-icon-btn menu-btn" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+          <span className="burger" aria-hidden><i /><i /><i /></span>
+        </button>
+      </header>
+      {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
+
+      <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Menu">
+        <div className="sidebar-top">
+          <Logo />
+          <button className="mobile-icon-btn menu-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
+        </div>
         {workspaces.length > 1 ? (
           <select className="ws-switch" value={current?.id} onChange={(e) => setCurrent(e.target.value)}>
             {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -71,6 +104,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           )}
           <div className="muted small ellipsis" title={session?.user.email}>{session?.user.email}</div>
           <button className="link" onClick={() => signOut()}>Sign out</button>
+          <span className="muted tiny-ver">Leadnest CRM</span>
         </div>
       </aside>
       <main className="main">{children}</main>

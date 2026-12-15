@@ -663,3 +663,58 @@ body { overflow-wrap: break-word; }
   .trend .legend { gap: 8px 12px; }
 }
 .signout-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- Phone menu: slim top bar + slide-in panel ---------- */
+.mobile-bar, .menu-backdrop, .menu-close { display: none; }
+.sidebar-top { display: flex; align-items: center; justify-content: space-between; }
+.tiny-ver { display: none; }
+@media (max-width: 860px) {
+  .shell { flex-direction: column; }
+  .mobile-bar {
+    display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 40;
+    padding: 8px 10px 8px 14px; padding-top: calc(8px + env(safe-area-inset-top));
+    background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .mobile-logo img { width: 30px; height: 30px; display: block; border-radius: 7px; }
+  .mobile-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .mobile-title b { font-size: 15.5px; }
+  .mobile-title .muted { font-size: 12px; }
+  .mobile-icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); display: inline-grid; place-items: center;
+    font-size: 18px; text-decoration: none; cursor: pointer; flex-shrink: 0;
+  }
+  .mobile-icon-btn:active { background: var(--hover); }
+  .dot-badge {
+    position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center;
+    border: 2px solid var(--surface);
+  }
+  .burger { display: flex; flex-direction: column; gap: 4px; width: 18px; }
+  .burger i { display: block; height: 2px; border-radius: 2px; background: currentColor; }
+  .burger i:nth-child(2) { width: 70%; margin-left: auto; }
+
+  /* the sidebar becomes a panel that slides in from the right */
+  .sidebar, .sidebar.open {
+    position: fixed; top: 0; right: 0; bottom: 0; left: auto; z-index: 61; width: min(300px, 86vw); height: 100%;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0;
+    padding: 16px 14px; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    border-right: 0; border-left: 1px solid var(--line); border-bottom: 0;
+    box-shadow: -18px 0 40px rgba(0, 0, 0, .14); overflow-y: auto;
+    transform: translateX(105%); transition: transform .22s ease; visibility: hidden;
+  }
+  .sidebar.open { transform: translateX(0); visibility: visible; }
+  .sidebar .logo { margin: 0; }
+  .menu-close { display: inline-grid; width: 36px; height: 36px; font-size: 15px; color: var(--muted); }
+  .sidebar .ws-name, .sidebar .ws-switch { margin: 16px 0 14px; flex: none; width: 100%; }
+  .sidebar nav, .sidebar nav { flex-direction: column; flex-wrap: nowrap; width: 100%; gap: 2px; }
+  .sidebar nav a { padding: 12px 12px; font-size: 15.5px; white-space: normal; }
+  .sidebar nav .nav-icon { font-size: 16px; }
+  .sidebar-foot { display: flex; padding-top: 16px; margin-top: auto; border-top: 1px solid var(--line); gap: 8px; }
+  .tiny-ver { display: block; font-size: 11px; }
+  .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(16, 16, 20, .32); animation: fadein .2s ease; }
+  html.menu-open, html.menu-open body { overflow: hidden; }
+}
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
