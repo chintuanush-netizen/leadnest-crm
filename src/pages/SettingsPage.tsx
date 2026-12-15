@@ -4,6 +4,7 @@ import { useSession } from "../context/Session";
 import type { Project } from "../lib/types";
 import { showGettingStarted } from "../components/GettingStarted";
 import AiUsageCard from "../components/AiUsageCard";
+import PlanPicker, { billing, PLANS } from "../components/PlanPicker";
 import ThemeSwitch from "../components/ThemeSwitch";
 import { contactLink, planState } from "../lib/plan";
 
@@ -70,6 +71,16 @@ export default function SettingsPage() {
     setPwMsg(error ? { kind: "error", text: error.message } : { kind: "ok", text: "Password updated." });
   }
   const plan = planState(ws);
+  const [picking, setPicking] = useState(false);
+  const [usage, setUsage] = useState<{ seats_used: number; seats_limit: number; sources_used: number; sources_limit: number } | null>(null);
+  useEffect(() => {
+    supabase.rpc("plan_usage", { p_workspace: ws.id }).then(({ data }) => setUsage((data as any)?.[0] ?? null));
+  }, [ws.id, ws.plan, ws.ai_tier]);
+  async function cancelRenewal() {
+    if (!confirm("Turn off auto-renew? Your plan stays active until the end of the period you've paid for.")) return;
+    try { await billing({ action: "cancel", workspace_id: ws.id }); await refresh(); flash("Auto-renew turned off"); }
+    catch (e) { alert(e instanceof Error ? e.message : "Could not cancel"); }
+  }
 
   return (
     <div className="page narrow-page">
@@ -140,14 +151,27 @@ export default function SettingsPage() {
             <p className="muted">
               {ws.plan === "trial"
                 ? `${plan.label}. Your trial ends on ${new Date(ws.trial_ends_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}.`
-                : plan.label + "."}
+                : ws.plan === "active"
+                  ? <>{PLANS.find((p) => p.tier === ws.ai_tier)?.name ?? "Pro"} plan{ws.billing_cycle ? ` · ${ws.billing_cycle}` : ""}. {
+                      ws.paid_until ? (ws.sub_status === "cancelling" || ws.sub_status === "cancelled"
+                        ? `Ends on ${new Date(ws.paid_until).toLocaleDateString("en-IN", { dateStyle: "medium" })} (auto-renew is off).`
+                        : `${ws.rzp_subscription_id ? "Renews" : "Paid until"} ${new Date(ws.paid_until).toLocaleDateString("en-IN", { dateStyle: "medium" })}.`) : ""}</>
+                  : plan.label + "."}
             </p>
-            <a className="btn" href={contactLink(ws, ws.plan === "active" ? "renew or change my plan" : "choose a plan")} target="_blank" rel="noreferrer">
-              {ws.plan === "active" ? "Renew or change plan" : "Choose a plan"} on WhatsApp
-            </a>
+            {usage && (
+              <p className="muted small">Team: {usage.seats_used} / {usage.seats_limit} members · Lead sources: {usage.sources_used} / {usage.sources_limit >= 1000 ? "unlimited" : usage.sources_limit}</p>
+            )}
+            <div className="row gap wrap">
+              <button className="btn primary" onClick={() => setPicking(true)}>{ws.plan === "active" ? "Change plan" : "Choose a plan"}</button>
+              {ws.rzp_subscription_id && ws.sub_status !== "cancelling" && ws.sub_status !== "cancelled" && (
+                <button className="link small" onClick={cancelRenewal}>Turn off auto-renew</button>
+              )}
+              <a className="link small" href={contactLink(ws, "ask about my plan")} target="_blank" rel="noreferrer">Questions? WhatsApp us</a>
+            </div>
           </section>
         </>
       )}
+      {picking && <PlanPicker onClose={() => setPicking(false)} onPaid={() => refresh()} />}
     </div>
   );
 }

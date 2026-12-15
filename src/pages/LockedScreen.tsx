@@ -2,10 +2,13 @@ import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
 import { contactLink, planState } from "../lib/plan";
 import { Logo } from "../components/Layout";
+import { useState } from "react";
+import PlanPicker from "../components/PlanPicker";
 
 /** Shown instead of the app when a workspace's trial or plan has ended. Leads keep arriving meanwhile. */
 export default function LockedScreen() {
-  const { current, workspaces, setCurrent, isAdmin } = useSession();
+  const { current, workspaces, setCurrent, isAdmin, refresh } = useSession();
+  const [picking, setPicking] = useState(false);
   const ws = current!;
   const st = planState(ws);
   const paused = ws.plan === "suspended";
@@ -17,10 +20,11 @@ export default function LockedScreen() {
         <p className="muted">
           {paused
             ? `${ws.name} has been paused. Contact Leadnest to turn it back on.`
-            : `Your access to ${ws.name} has ended. ${isAdmin ? "Choose a plan with Leadnest to continue." : "Ask your account owner to renew the plan."}`}
+            : `Your access to ${ws.name} has ended. ${isAdmin ? "Choose a plan to continue. It takes a minute with UPI or card." : "Ask your account owner to renew the plan."}`}
         </p>
         <div className="notice ok small">Your leads are safe. Every source keeps collecting new enquiries while you renew.</div>
-        {isAdmin && <a className="btn primary block" href={contactLink(ws, "renew my plan")} target="_blank" rel="noreferrer">Renew on WhatsApp</a>}
+        {isAdmin && !paused && <button className="btn primary block" onClick={() => setPicking(true)}>Choose a plan</button>}
+        {isAdmin && <a className={`btn block ${paused ? "primary" : "ghost"}`} href={contactLink(ws, paused ? "turn my account back on" : "renew my plan")} target="_blank" rel="noreferrer">{paused ? "Contact Leadnest on WhatsApp" : "Talk to us on WhatsApp"}</a>}
         {workspaces.length > 1 && (
           <label>Switch workspace
             <select value={ws.id} onChange={(e) => setCurrent(e.target.value)}>
@@ -29,6 +33,7 @@ export default function LockedScreen() {
           </label>
         )}
         <button className="btn ghost block" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        {picking && <PlanPicker onClose={() => setPicking(false)} onPaid={() => refresh()} />}
       </div>
     </div>
   );

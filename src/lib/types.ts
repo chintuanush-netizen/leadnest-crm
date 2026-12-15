@@ -13,6 +13,9 @@ export interface Workspace {
   auto_assign: boolean;
   ai_tier?: "starter" | "pro" | "business";
   ai_autoscore?: boolean;
+  billing_cycle?: "monthly" | "yearly" | null;
+  sub_status?: string | null;
+  rzp_subscription_id?: string | null;
   role: Role;
 }
 
