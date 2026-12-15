@@ -75,7 +75,8 @@ export default function SettingsPage() {
     setPwMsg(error ? { kind: "error", text: error.message } : { kind: "ok", text: "Password updated." });
   }
   const plan = planState(ws);
-  const [picking, setPicking] = useState(false);
+  // "Choose a plan" link in reminder emails: /settings?plans=1 opens the plans straight away (website only)
+  const [picking, setPicking] = useState(() => !isApp && new URLSearchParams(location.search).get("plans") === "1");
   const [usage, setUsage] = useState<{ seats_used: number; seats_limit: number; sources_used: number; sources_limit: number } | null>(null);
   useEffect(() => {
     supabase.rpc("plan_usage", { p_workspace: ws.id }).then(({ data }) => setUsage((data as any)?.[0] ?? null));

@@ -10,7 +10,8 @@ import PlanPicker from "../components/PlanPicker";
 /** Shown instead of the app when a workspace's trial or plan has ended. Leads keep arriving meanwhile. */
 export default function LockedScreen() {
   const { current, workspaces, setCurrent, isAdmin, refresh } = useSession();
-  const [picking, setPicking] = useState(false);
+  // "Choose a plan" link in reminder emails: /settings?plans=1 opens the plans straight away (website only)
+  const [picking, setPicking] = useState(() => !isApp && new URLSearchParams(location.search).get("plans") === "1");
   const ws = current!;
   const st = planState(ws);
   const paused = ws.plan === "suspended";
