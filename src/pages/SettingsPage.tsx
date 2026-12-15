@@ -1,3 +1,4 @@
+import { isApp } from "../lib/native";
 import { signOut } from "../lib/signout";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
@@ -166,13 +167,13 @@ export default function SettingsPage() {
             {usage && (
               <p className="muted small">Team: {usage.seats_used} / {usage.seats_limit} members · Lead sources: {usage.sources_used} / {usage.sources_limit >= 1000 ? "unlimited" : usage.sources_limit}</p>
             )}
-            <div className="row gap wrap">
+            {!isApp && <div className="row gap wrap">
               <button className="btn primary" onClick={() => setPicking(true)}>{ws.plan === "active" ? "Change plan" : "Choose a plan"}</button>
               {ws.rzp_subscription_id && ws.sub_status !== "cancelling" && ws.sub_status !== "cancelled" && (
                 <button className="link small" onClick={cancelRenewal}>Turn off auto-renew</button>
               )}
               <a className="link small" href={contactLink(ws, "ask about my plan")} target="_blank" rel="noreferrer">Questions? WhatsApp us</a>
-            </div>
+            </div>}
           </section>
         </>
       )}
