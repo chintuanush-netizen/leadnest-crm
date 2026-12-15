@@ -55,6 +55,25 @@ export async function integrationByToken(token: string | null, types: Integratio
   return (data as Integration | null);
 }
 
+/** Leads this source sent in the last `seconds` (for intake rate limits). */
+export async function recentCount(integrationId: string, seconds: number): Promise<number> {
+  const { data, error } = await admin.rpc("intake_recent_count", { p_integration: integrationId, p_seconds: seconds });
+  if (error) { console.error("recentCount", error); return 0; } // never block real leads on a counting error
+  return (data as number) ?? 0;
+}
+
+const clip = (v: string | null | undefined, n: number) =>
+  v == null ? null : String(v).slice(0, n);
+
+/** Keep form extras sane: at most 60 fields, 2,000 chars each. */
+function clipExtra(o: Record<string, unknown> | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o ?? {}).slice(0, 60)) {
+    out[k.slice(0, 100)] = typeof v === "string" ? v.slice(0, 2000) : v;
+  }
+  return out;
+}
+
 export async function integrationByExternalId(type: Integration["type"], externalId: string) {
   const { data } = await admin.from("integrations").select("*")
     .eq("type", type).eq("external_id", externalId).eq("active", true).maybeSingle();
@@ -175,16 +194,16 @@ export async function insertLead(integ: Integration, input: LeadInput) {
     integration_id: integ.id,
     project_id: projectId,
     source: input.source,
-    source_detail: input.source_detail ?? integ.name,
-    external_id: input.external_id ?? null,
-    name: input.name ?? null,
-    phone: input.phone ?? null,
-    email: input.email ?? null,
-    city: input.city ?? null,
-    budget: input.budget ?? null,
-    message: input.message ?? null,
-    extra: input.extra ?? {},
-    utm: input.utm ?? {},
+    source_detail: clip(input.source_detail ?? integ.name, 200),
+    external_id: clip(input.external_id, 200),
+    name: clip(input.name, 200),
+    phone: clip(input.phone, 40),
+    email: clip(input.email, 254),
+    city: clip(input.city, 120),
+    budget: clip(input.budget, 120),
+    message: clip(input.message, 5000),
+    extra: clipExtra(input.extra as Record<string, unknown> | undefined),
+    utm: clipExtra(input.utm as Record<string, unknown> | undefined),
   };
 
   const { data, error } = await admin.from("leads").insert(row).select("id").single();

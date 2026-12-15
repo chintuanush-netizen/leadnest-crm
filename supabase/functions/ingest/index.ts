@@ -5,9 +5,14 @@
 //
 // Accepts JSON (object or array), form-urlencoded or multipart.
 // Plain HTML forms can pass a hidden "_redirect" field to land on a thank-you page.
-import { corsHeaders, insertLead, integrationByToken, json, pickFields } from "../_shared/leads.ts";
+import { corsHeaders, insertLead, integrationByToken, json, pickFields, recentCount } from "../_shared/leads.ts";
 
 type Payload = Record<string, unknown>;
+
+const MAX_BODY = 256 * 1024;   // 256 KB per request
+const MAX_BATCH = 100;         // leads per request
+const PER_MINUTE = 60;         // leads per source per minute
+const PER_HOUR = 1000;         // leads per source per hour
 
 function flatten(obj: unknown, out: Payload = {}): Payload {
   if (obj && typeof obj === "object" && !Array.isArray(obj)) {
@@ -27,6 +32,7 @@ async function readPayloads(req: Request): Promise<Payload[]> {
 
   const ct = req.headers.get("content-type") ?? "";
   const text = await req.text();
+  if (text.length > MAX_BODY) throw new Error("too_large");
   let parsed: unknown = null;
 
   if (ct.includes("application/x-www-form-urlencoded")) {
@@ -44,6 +50,18 @@ async function readPayloads(req: Request): Promise<Payload[]> {
   return list.map((p) => ({ ...base, ...flatten(p) }));
 }
 
+// Thank-you redirects only go back to the site that sent the form (same host as Origin/Referer).
+function safeRedirect(target: string, req: Request): boolean {
+  if (target.length > 2000) return false;
+  let t: URL;
+  try { t = new URL(target); } catch { return false; }
+  if (!/^https?:$/.test(t.protocol) || t.username || t.password) return false;
+  const from = req.headers.get("origin") ?? req.headers.get("referer");
+  if (!from) return true; // server-to-server posts have no origin; harmless
+  try { return new URL(from).hostname.replace(/^www\./, "") === t.hostname.replace(/^www\./, ""); }
+  catch { return false; }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -53,9 +71,28 @@ Deno.serve(async (req) => {
   if (!integ) return json({ ok: false, error: "Unknown or missing token" }, 401);
   if (!integ.active) return json({ ok: false, error: "This source is paused" }, 403);
 
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY) return json({ ok: false, error: "Request too large" }, 413);
+
   let payloads: Payload[];
   try { payloads = await readPayloads(req); }
-  catch { return json({ ok: false, error: "Could not read request body" }, 400); }
+  catch (e) {
+    if ((e as Error).message === "too_large") return json({ ok: false, error: "Request too large" }, 413);
+    return json({ ok: false, error: "Could not read request body" }, 400);
+  }
+  if (payloads.length > MAX_BATCH) {
+    return json({ ok: false, error: `Send at most ${MAX_BATCH} leads per request` }, 413);
+  }
+
+  // Flood protection: per-source limits (a real form never comes close)
+  const [lastMin, lastHour] = await Promise.all([
+    recentCount(integ.id, 60), recentCount(integ.id, 3600),
+  ]);
+  if (lastMin + payloads.length > PER_MINUTE || lastHour + payloads.length > PER_HOUR) {
+    console.warn("ingest rate limit", integ.id, lastMin, lastHour);
+    return new Response(JSON.stringify({ ok: false, error: "Too many leads from this source right now. Try again in a minute." }),
+      { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": "60" } });
+  }
 
   const redirect = typeof payloads[0]?._redirect === "string" ? String(payloads[0]._redirect) : null;
   const results = [];
@@ -85,7 +122,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  if (redirect && /^https?:\/\//.test(redirect)) {
+  if (redirect && safeRedirect(redirect, req)) {
     return new Response(null, { status: 303, headers: { ...corsHeaders, Location: redirect } });
   }
   const allFailed = results.every((r) => !r.ok);
