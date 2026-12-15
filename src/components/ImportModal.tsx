@@ -36,10 +36,10 @@ const ALIASES: Partial<Record<Field, string[]>> = {
   message: ["message", "comments", "comment", "query", "requirement", "requirements", "remarks", "description", "notes", "enquiry"],
   project: ["project", "projectname", "property", "propertyname"],
   status: ["status", "leadstatus", "stage"],
-  created_at: ["createdtime", "createdat", "created", "date", "leaddate", "submittedon", "timestamp", "receivedon"],
+  created_at: ["createdtime", "createdat", "created", "date", "leaddate", "submittedon", "timestamp", "receivedon", "receiveddate", "enquirydate"],
   campaign: ["campaignname", "campaign"],
   adset: ["adsetname", "adset"],
-  ad: ["adname"],
+  ad: ["adname", "ad"],
   form: ["formname", "form"],
   platform: ["platform"],
 };
@@ -255,6 +255,33 @@ export default function ImportModal({ projects, onClose, onDone }: Props) {
         ) : !headers.length ? (
           <>
             <p className="muted">Upload a CSV or Excel file: a Meta Lead Ads download, a portal export, or your own sheet. The first row must be the column names.</p>
+            <div className="sample-box">
+              <div>
+                <b>New to importing?</b> Download our sample, paste your leads into it and upload it back.
+                <div className="muted small">Only <b>Phone or Email</b> is required in each row. Everything else is optional.</div>
+              </div>
+              <div className="row gap">
+                <a className="btn small primary" href="/Leadnest-CRM-import-sample.xlsx" download>Excel sample</a>
+                <a className="btn small ghost" href="/Leadnest-CRM-import-sample.csv" download>CSV sample</a>
+              </div>
+            </div>
+            <details className="col-guide">
+              <summary>Which columns can I use?</summary>
+              <table>
+                <tbody>
+                  <tr><td><b>Phone</b></td><td><span className="req">Required*</span></td><td>98490 12345 or +971 52 393 8078</td></tr>
+                  <tr><td><b>Email</b></td><td><span className="req">Required*</span></td><td>Only needed if there's no phone</td></tr>
+                  <tr><td><b>Name</b></td><td>Recommended</td><td>Or First Name + Last Name</td></tr>
+                  <tr><td>City, Budget, Message</td><td>Optional</td><td>Any text</td></tr>
+                  <tr><td>Project</td><td>Optional</td><td>Same name as in Settings → Projects</td></tr>
+                  <tr><td>Status</td><td>Optional</td><td>New, Contacted, Visit scheduled, Visit done, Negotiation, Booked, Lost, Junk</td></tr>
+                  <tr><td>Received Date</td><td>Optional</td><td>DD/MM/YYYY or DD/MM/YYYY 10:30 AM (empty = today)</td></tr>
+                  <tr><td>Campaign, Ad Set, Ad, Form, Platform</td><td>Optional</td><td>For ad leads</td></tr>
+                  <tr><td>Any other column</td><td>Optional</td><td>Kept on the lead as extra info</td></tr>
+                </tbody>
+              </table>
+              <p className="muted small">* Each row needs a phone or an email. Rows with neither are skipped.</p>
+            </details>
             <label className="drop">
               <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" onChange={pick} />
               <span className="drop-title">Choose a file</span>
