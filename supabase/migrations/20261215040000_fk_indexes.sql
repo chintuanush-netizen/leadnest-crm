@@ -1,0 +1,9 @@
+create index if not exists billing_events_workspace_idx on public.billing_events (workspace_id);
+create index if not exists integrations_project_idx on public.integrations (project_id);
+create index if not exists lead_activities_workspace_idx on public.lead_activities (workspace_id);
+create index if not exists lead_activities_actor_idx on public.lead_activities (actor_id);
+create index if not exists leads_duplicate_of_idx on public.leads (duplicate_of);
+create index if not exists leads_project_idx on public.leads (project_id);
+create index if not exists workspace_invites_workspace_idx on public.workspace_invites (workspace_id);
+create index if not exists workspace_invites_invited_by_idx on public.workspace_invites (invited_by);
+create index if not exists workspaces_created_by_idx on public.workspaces (created_by);
