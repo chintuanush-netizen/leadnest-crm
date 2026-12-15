@@ -41,6 +41,10 @@ export default function SettingsPage() {
     await supabase.from("workspaces").update({ auto_assign: !ws.auto_assign }).eq("id", ws.id);
     await refresh();
   }
+  async function toggleAutoScore() {
+    await supabase.from("workspaces").update({ ai_autoscore: ws.ai_autoscore === false }).eq("id", ws.id);
+    await refresh();
+  }
   async function addProject(e: FormEvent) {
     e.preventDefault();
     if (!pName.trim()) return;
@@ -105,6 +109,10 @@ export default function SettingsPage() {
             <label className="switch-row">
               <input type="checkbox" checked={ws.auto_assign} onChange={toggleAuto} />
               <span><b>Auto-assign new leads</b><br /><span className="muted small">Round-robin between sales agents. Repeat enquiries go back to the same agent.</span></span>
+            </label>
+            <label className="switch-row">
+              <input type="checkbox" checked={ws.ai_autoscore !== false} onChange={toggleAutoScore} />
+              <span><b>AI-score new leads automatically</b><br /><span className="muted small">Every new lead gets Hot / Warm / Cold, a one-line summary and a next step within about 5 minutes.</span></span>
             </label>
             <button type="button" className="link small" onClick={() => { showGettingStarted(ws.id); flash("Setup checklist is back on the Leads page"); }}>Show the setup checklist again</button>
           </form>

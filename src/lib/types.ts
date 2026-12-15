@@ -12,6 +12,7 @@ export interface Workspace {
   paid_until: string | null;
   auto_assign: boolean;
   ai_tier?: "starter" | "pro" | "business";
+  ai_autoscore?: boolean;
   role: Role;
 }
 
