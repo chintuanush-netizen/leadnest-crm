@@ -45,10 +45,11 @@ export default function LeadsPage() {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState({ today: 0, untouched: 0, visits: 0, booked: 0 });
 
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [source, setSource] = useState("");
-  const [project, setProject] = useState("");
+  const urlP = useMemo(() => new URLSearchParams(location.search), []);
+  const [q, setQ] = useState(urlP.get("q") ?? "");
+  const [status, setStatus] = useState(urlP.get("status") ?? "");
+  const [source, setSource] = useState(urlP.get("source") ?? "");
+  const [project, setProject] = useState(urlP.get("project") ?? "");
   const [assignee, setAssignee] = useState("");
   const [range, setRange] = useState<Range>("all");
 
@@ -61,7 +62,8 @@ export default function LeadsPage() {
     let query = supabase.from("leads").select("*", { count: "exact" }).eq("workspace_id", wsId);
     if (status) query = query.eq("status", status);
     if (source) query = query.eq("source", source);
-    if (project) query = query.eq("project_id", project);
+    if (project === "none") query = query.is("project_id", null);
+    else if (project) query = query.eq("project_id", project);
     if (assignee === "none") query = query.is("assigned_to", null);
     else if (assignee) query = query.eq("assigned_to", assignee);
     const start = rangeStart(range);

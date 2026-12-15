@@ -25,6 +25,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const dueCount = useFollowUpCount(current?.id, session?.user.id, isAdmin);
 
   const nav = [
+    { to: "/overview", label: "Overview", icon: "◧", show: true },
     { to: "/", label: "Leads", icon: "◉", show: true },
     { to: "/followups", label: "Follow-ups", icon: "◷", show: true, badge: dueCount },
     { to: "/ask", label: "Ask AI", icon: "✦", show: true },

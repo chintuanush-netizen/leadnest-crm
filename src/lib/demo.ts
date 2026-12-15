@@ -2,6 +2,8 @@
 // clicked through with sample data, without a Supabase project.
 // Enabled when VITE_DEMO=1 or when no Supabase URL/key is configured.
 
+import { computeOverview } from "./overview";
+
 type Row = Record<string, any>;
 
 const DEMO_ON = import.meta.env.VITE_DEMO === "1" || !(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -12,6 +14,7 @@ const ago = (mins: number) => new Date(now - mins * 60000).toISOString();
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 
 const WS = "ws-demo";
+const VISIT_SET = new Set(["site_visit_scheduled", "site_visit_done", "negotiation", "booked"]);
 const ME = "u-owner";
 const A1 = "u-agent-1";
 const A2 = "u-agent-2";
@@ -23,7 +26,7 @@ const db: Record<string, Row[]> = {
     { id: A2, email: "priya@demo-realty.in", full_name: "Priya Sharma" },
   ],
   workspaces: [
-    { id: WS, name: "Demo Realty", plan: "trial", trial_ends_at: new Date(now + 11 * 864e5).toISOString(), paid_until: null, auto_assign: true, created_at: ago(60 * 24 * 3) },
+    { id: WS, name: "Demo Realty", plan: "active", ai_tier: "pro", billing_cycle: "monthly", sub_status: "active", trial_ends_at: ago(60 * 24 * 20), paid_until: new Date(now + 23 * 864e5).toISOString(), auto_assign: true, created_at: ago(60 * 24 * 3) },
     { id: "ws-skyline", name: "Skyline Builders", plan: "active", trial_ends_at: ago(60 * 24 * 20), paid_until: new Date(now + 40 * 864e5).toISOString(), auto_assign: false, created_at: ago(60 * 24 * 34) },
     { id: "ws-green", name: "Green Acres Realty", plan: "trial", trial_ends_at: new Date(now - 2 * 864e5).toISOString(), paid_until: null, auto_assign: false, created_at: ago(60 * 24 * 16) },
   ],
@@ -96,6 +99,51 @@ SAMPLE.forEach(([name, phone, source, detail, city, budget, status, project, min
     db.lead_activities.push({ id: idx * 10 + 4, lead_id: id, workspace_id: WS, actor_id: assigned, type: "note", body: "Called, interested. Shared brochure and price sheet on WhatsApp.", meta: {}, created_at: ago(Math.max(1, mins - 15)) });
   }
 });
+
+
+// ---------- extra history so the Overview has 90 days of realistic data ----------
+{
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const pick = <T,>(xs: [T, number][]) => { let r = rnd() * xs.reduce((a, x) => a + x[1], 0); for (const [v, w] of xs) { if ((r -= w) < 0) return v; } return xs[0][0]; };
+  const FIRST = ["Arjun", "Divya", "Karthik", "Meghana", "Naresh", "Swathi", "Rahul", "Anusha", "Prakash", "Keerthi", "Vamsi", "Sowmya", "Ganesh", "Harika", "Ramesh", "Bindu", "Sai", "Lavanya", "Mahesh", "Ritu"];
+  const LAST = ["Reddy", "Rao", "Sharma", "Naidu", "Gupta", "Varma", "Goud", "Chowdary", "Iyer", "Khan", "Patel", "Kumar"];
+  const DETAIL: Record<string, string> = { meta: "3BHK Launch Offer form", google: "Search: flats in kokapet", website: "Project landing page", portal: "99acres", whatsapp: "", manual: "Walk-in" };
+  for (let i = 0; i < 260; i++) {
+    const daysAgo = Math.floor(Math.pow(rnd(), 1.25) * 90);            // more recent leads than old ones
+    const mins = daysAgo * 1440 + Math.floor(rnd() * 1300) + 180;
+    const source = pick<string>([["meta", 52], ["google", 20], ["website", 12], ["portal", 9], ["whatsapp", 6], ["manual", 1]]);
+    const project = pick<string | null>([["p-1", 48], ["p-2", 27], ["p-3", 19], [null, 6]]);
+    const ageD = mins / 1440;
+    // older leads have moved further; Google and portal leads convert better than Meta
+    const q = source === "google" || source === "portal" ? 1.5 : source === "manual" ? 2 : 1;
+    const status = ageD < 0.2 ? "new" : pick<string>([
+      ["new", ageD < 2 ? 22 : 4], ["contacted", 30], ["site_visit_scheduled", 9 * q], ["site_visit_done", 7 * q * Math.min(1, ageD / 7)],
+      ["negotiation", 4 * q * Math.min(1, ageD / 12)], ["booked", 3 * q * Math.min(1, ageD / 18)], ["lost", 14 * Math.min(1, ageD / 10)],
+      ["junk", source === "meta" ? 9 : 3],
+    ]);
+    const assigned = status === "junk" && rnd() < 0.5 ? null : rnd() < 0.55 ? A1 : A2;
+    const name = `${FIRST[Math.floor(rnd() * FIRST.length)]} ${LAST[Math.floor(rnd() * LAST.length)]}`;
+    const id = `lead-h${i}`;
+    const open = !["booked", "lost", "junk"].includes(status) && status !== "new";
+    const fu = open ? new Date(now + (rnd() * 8 - 0.6) * 864e5).toISOString() : null;
+    db.leads.push({
+      id, workspace_id: WS, integration_id: ({ meta: "i-1", google: "i-2", website: "i-3", portal: "i-4", whatsapp: "i-5" } as Record<string, string>)[source] ?? null,
+      project_id: project, source, source_detail: DETAIL[source] || null, external_id: null, name,
+      phone: "+9198" + String(10000000 + Math.floor(rnd() * 89999999)), email: null, city: "Hyderabad", budget: null, message: null,
+      extra: {}, utm: {}, status, assigned_to: assigned, duplicate_of: null, next_follow_up: fu,
+      ai_score: rnd() < 0.85 ? (VISIT_SET.has(status) ? pick<string>([["hot", 6], ["warm", 3], ["cold", 1]]) : status === "junk" ? "cold" : pick<string>([["hot", 2], ["warm", 5], ["cold", 4]])) : null,
+      created_at: ago(mins), updated_at: ago(Math.max(1, mins - 60)),
+    });
+    if (status !== "new" && assigned) {
+      // first contact: Ravi is quick, Priya slower
+      const delay = Math.min(mins - 1, Math.round((assigned === A1 ? 4 : 16) * Math.pow(rnd() * 3, 2) + 1));
+      db.lead_activities.push({ id: 5000 + i * 3, lead_id: id, workspace_id: WS, actor_id: assigned, type: "call", body: null, meta: { outcome: "interested" }, created_at: ago(mins - delay) });
+      db.lead_activities.push({ id: 5000 + i * 3 + 1, lead_id: id, workspace_id: WS, actor_id: assigned, type: "status", body: null, meta: { from: "new", to: status }, created_at: ago(mins - delay) });
+      if (rnd() < 0.5) db.lead_activities.push({ id: 5000 + i * 3 + 2, lead_id: id, workspace_id: WS, actor_id: assigned, type: "call", body: null, meta: { outcome: "call_later" }, created_at: ago(Math.max(1, mins - delay - 1440)) });
+    }
+  }
+}
 
 let actSeq = 1000;
 
@@ -358,6 +406,23 @@ export const demoClient: any = {
       return { data: id, error: null };
     }
     if (fn === "accept_invite") return { data: WS, error: null };
+    if (fn === "workspace_overview") {
+      const ws = args.p_workspace;
+      const members = db.workspace_members.filter((m) => m.workspace_id === ws).map((m) => {
+        const p = db.profiles.find((x) => x.id === m.user_id);
+        return { user_id: m.user_id, name: p?.full_name || p?.email || "Member" };
+      });
+      const data = computeOverview({
+        leads: db.leads.filter((l) => l.workspace_id === ws) as any, activities: db.lead_activities.filter((a) => a.workspace_id === ws) as any,
+        projects: db.projects.filter((p) => p.workspace_id === ws) as any, members,
+        period: args.p_period, project: args.p_project ?? null, onlyUser: args.p_only_user ?? null,
+      });
+      return { data, error: null };
+    }
+    if (fn === "ai_usage_status") return { data: [
+      { bucket: "action", used: 186, lim: 500 }, { bucket: "ask", used: 41, lim: 200 }, { bucket: "score", used: 77, lim: 300 },
+    ], error: null };
+    if (fn === "plan_usage") return { data: [{ seats_used: 3, seats_limit: 10, sources_used: 5, sources_limit: 1000 }], error: null };
     if (fn === "is_platform_admin") return { data: true, error: null };
     if (fn === "admin_overview") {
       const fake: Record<string, [string, number, number]> = { "ws-skyline": ["owner@skylinebuilders.in", 812, 64], "ws-green": ["sales@greenacres.in", 37, 0] };

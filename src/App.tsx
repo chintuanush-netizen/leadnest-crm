@@ -4,6 +4,7 @@ import { configured } from "./lib/supabase";
 import Layout from "./components/Layout";
 import AuthPage from "./pages/AuthPage";
 import Onboarding from "./pages/Onboarding";
+import OverviewPage from "./pages/OverviewPage";
 import LeadsPage from "./pages/LeadsPage";
 import IntegrationsPage from "./pages/IntegrationsPage";
 import TeamPage from "./pages/TeamPage";
@@ -39,6 +40,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<LeadsPage />} />
+        <Route path="/overview" element={<OverviewPage />} />
         <Route path="/followups" element={<FollowUpsPage />} />
         <Route path="/ask" element={<AskPage />} />
         <Route path="/integrations" element={isAdmin ? <IntegrationsPage /> : <Navigate to="/" />} />
