@@ -44,8 +44,8 @@ export default function PlanPicker(props: { onClose: () => void; onPaid: () => v
   if (isApp) return (
     <div className="modal-backdrop" onClick={props.onClose}>
       <div className="modal card" onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0 }}>Plans are managed on the website</h3>
-        <p className="muted">To choose or change your plan, open <b>crm.leadnestmarketingco.com</b> in a browser on your computer or phone and go to Settings → Plan. Your app updates automatically once it's done.</p>
+        <h3 style={{ marginTop: 0 }}>Plans aren't available in the app</h3>
+        <p className="muted">Plans can't be bought or changed in the Android app.</p>
         <button className="btn primary" onClick={props.onClose}>OK</button>
       </div>
     </div>

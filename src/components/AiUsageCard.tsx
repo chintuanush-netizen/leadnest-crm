@@ -1,3 +1,4 @@
+import { isApp } from "../lib/native";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { contactLink } from "../lib/plan";
@@ -39,7 +40,7 @@ export default function AiUsageCard({ ws }: { ws: Workspace & { ai_tier?: string
           </div>
         );
       })}
-      {anyHigh && (
+      {anyHigh && !isApp && (
         <a className="btn small" href={contactLink(ws, "top up AI or upgrade my plan")} target="_blank" rel="noreferrer">Top up or upgrade on WhatsApp</a>
       )}
     </section>

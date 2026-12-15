@@ -1,3 +1,4 @@
+import { isApp } from "../lib/native";
 import { signOut } from "../lib/signout";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
@@ -21,11 +22,11 @@ export default function LockedScreen() {
         <p className="muted">
           {paused
             ? `${ws.name} has been paused. Contact Leadnest to turn it back on.`
-            : `Your access to ${ws.name} has ended. ${isAdmin ? "Choose a plan to continue. It takes a minute with UPI or card." : "Ask your account owner to renew the plan."}`}
+            : `Your access to ${ws.name} has ended. ${isApp ? "" : isAdmin ? "Choose a plan to continue. It takes a minute with UPI or card." : "Ask your account owner to renew the plan."}`}
         </p>
         <div className="notice ok small">Your leads are safe. Every source keeps collecting new enquiries while you renew.</div>
-        {isAdmin && !paused && <button className="btn primary block" onClick={() => setPicking(true)}>Choose a plan</button>}
-        {isAdmin && <a className={`btn block ${paused ? "primary" : "ghost"}`} href={contactLink(ws, paused ? "turn my account back on" : "renew my plan")} target="_blank" rel="noreferrer">{paused ? "Contact Leadnest on WhatsApp" : "Talk to us on WhatsApp"}</a>}
+        {isAdmin && !paused && !isApp && <button className="btn primary block" onClick={() => setPicking(true)}>Choose a plan</button>}
+        {isAdmin && (paused || !isApp) && <a className={`btn block ${paused ? "primary" : "ghost"}`} href={contactLink(ws, paused ? "turn my account back on" : "renew my plan")} target="_blank" rel="noreferrer">{paused ? "Contact Leadnest on WhatsApp" : "Talk to us on WhatsApp"}</a>}
         {workspaces.length > 1 && (
           <label>Switch workspace
             <select value={ws.id} onChange={(e) => setCurrent(e.target.value)}>
