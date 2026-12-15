@@ -2,7 +2,8 @@
 // Live: computed by the `workspace_overview` database function.
 // Demo: computed here in the browser from the sample data (same definitions).
 
-export type Period = "today" | "7d" | "30d" | "this_month" | "last_month" | "90d";
+export type Period = "today" | "7d" | "30d" | "this_month" | "last_month" | "90d" | "custom";
+export interface Custom { from: string; to: string } // yyyy-mm-dd, both days included
 
 export const PERIODS: { value: Period; label: string }[] = [
   { value: "today", label: "Today" },
@@ -11,10 +12,11 @@ export const PERIODS: { value: Period; label: string }[] = [
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
   { value: "90d", label: "Last 90 days" },
+  { value: "custom", label: "Custom" },
 ];
 
 /** [from, to) for a period, plus the equally long period just before it. */
-export function periodRange(p: Period, now = new Date()): { from: Date; to: Date; prevFrom: Date; prevTo: Date } {
+export function periodRange(p: Period, now = new Date(), custom?: Custom | null): { from: Date; to: Date; prevFrom: Date; prevTo: Date } {
   const sod = new Date(now); sod.setHours(0, 0, 0, 0);
   const day = 864e5;
   let from: Date, to: Date;
@@ -25,6 +27,13 @@ export function periodRange(p: Period, now = new Date()): { from: Date; to: Date
     case "90d": from = new Date(sod.getTime() - 89 * day); to = new Date(sod.getTime() + day); break;
     case "this_month": from = new Date(sod.getFullYear(), sod.getMonth(), 1); to = new Date(sod.getTime() + day); break;
     case "last_month": from = new Date(sod.getFullYear(), sod.getMonth() - 1, 1); to = new Date(sod.getFullYear(), sod.getMonth(), 1); break;
+    case "custom": {
+      const [fy, fm, fd] = (custom?.from ?? "").split("-").map(Number);
+      const [ty, tm, td] = (custom?.to ?? "").split("-").map(Number);
+      from = fy ? new Date(fy, fm - 1, fd) : new Date(sod.getTime() - 29 * day);
+      to = ty ? new Date(ty, tm - 1, td + 1) : new Date(sod.getTime() + day);
+      break;
+    }
   }
   const len = to.getTime() - from.getTime();
   // month periods compare with the previous calendar month
@@ -47,7 +56,7 @@ export interface OverviewData {
   funnel: { leads: number; contacted: number; visit_scheduled: number; visit_done: number; negotiation: number; booked: number; lost: number; junk: number };
   projects: { id: string | null; name: string; leads: number; not_contacted: number; contacted: number; followups_due: number; visits: number; booked: number; top_source: string | null }[];
   trend: { bucket: string; label: string; counts: Record<string, number> }[];
-  trend_unit: "day" | "week";
+  trend_unit: "day" | "week" | "month";
   sources: { source: string; leads: number; contacted: number; visits: number; booked: number; junk: number }[];
   attention: {
     overdue: number; due_today: number; untouched: number;
@@ -80,10 +89,10 @@ type A = { lead_id: string; actor_id: string | null; type: string; created_at: s
 export function computeOverview(input: {
   leads: L[]; activities: A[]; projects: { id: string; name: string }[];
   members: { user_id: string; name: string }[];
-  period: Period; project: string | null; onlyUser: string | null; now?: Date;
+  period: Period; custom?: Custom | null; project: string | null; onlyUser: string | null; now?: Date;
 }): OverviewData {
   const now = input.now ?? new Date();
-  const { from, to, prevFrom, prevTo } = periodRange(input.period, now);
+  const { from, to, prevFrom, prevTo } = periodRange(input.period, now, input.custom);
   const scoped = input.leads.filter((l) =>
     (!input.project || (input.project === "none" ? !l.project_id : l.project_id === input.project)) &&
     (!input.onlyUser || l.assigned_to === input.onlyUser));
@@ -147,23 +156,25 @@ export function computeOverview(input: {
 
   // trend buckets
   const days = Math.round((to.getTime() - from.getTime()) / 864e5);
-  const unit: "day" | "week" = days > 62 ? "week" : "day";
+  const unit: "day" | "week" | "month" = days > 370 ? "month" : days > 62 ? "week" : "day";
   const tFrom = days <= 1 ? new Date(to.getTime() - 14 * 864e5) : from; // "Today" shows the last 14 days for context
-  const step = (unit === "week" ? 7 : 1) * 864e5;
-  const trend: OverviewData["trend"] = [];
-  for (let t = tFrom.getTime(); t < to.getTime(); t += step) {
-    const d = new Date(t);
-    trend.push({
-      bucket: d.toISOString(),
-      label: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      counts: Object.fromEntries(TREND_SOURCES.map((s) => [s, 0])),
-    });
+  const starts: Date[] = [];
+  for (let d = new Date(tFrom); d < to;) {
+    starts.push(new Date(d));
+    if (unit === "month") d = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    else d = new Date(d.getTime() + (unit === "week" ? 7 : 1) * 864e5);
   }
+  const trend: OverviewData["trend"] = starts.map((d) => ({
+    bucket: d.toISOString(),
+    label: unit === "month" ? d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }) : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+    counts: Object.fromEntries(TREND_SOURCES.map((s) => [s, 0])),
+  }));
   for (const l of scoped) {
     const t = new Date(l.created_at).getTime();
     if (t < tFrom.getTime() || t >= to.getTime()) continue;
-    const i = Math.floor((t - tFrom.getTime()) / step);
-    if (trend[i]) trend[i].counts[srcGroup(l.source)] += 1;
+    let i = starts.length - 1;
+    while (i > 0 && starts[i].getTime() > t) i--;
+    trend[i].counts[srcGroup(l.source)] += 1;
   }
 
   const srcs = [...new Set(cur.map((l) => l.source))];

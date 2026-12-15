@@ -4,12 +4,20 @@ import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
 import { SOURCES, timeAgo } from "../lib/format";
 import { planState, contactLink } from "../lib/plan";
-import { PERIODS, TREND_SOURCES, fmtMinutes, type OverviewData, type Period } from "../lib/overview";
+import { PERIODS, TREND_SOURCES, fmtMinutes, type Custom, type OverviewData, type Period } from "../lib/overview";
 import { PLANS } from "../components/PlanPicker";
 import type { Project } from "../lib/types";
 import GettingStarted from "../components/GettingStarted";
 
 const PERIOD_KEY = "ln-overview-period";
+const CUSTOM_KEY = "ln-overview-custom";
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); };
+function savedCustom(): Custom {
+  try { const c = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? ""); if (c?.from && c?.to) return c; } catch { /* ignore */ }
+  const t = new Date(); const f = new Date(); f.setDate(f.getDate() - 29);
+  return { from: ymd(f), to: ymd(t) };
+}
 const SRC_LABEL: Record<string, string> = { ...SOURCES, other: "Other" };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const n = (x: number) => x.toLocaleString("en-IN");
@@ -19,6 +27,8 @@ export default function OverviewPage() {
   const navigate = useNavigate();
   const ws = current!;
   const [period, setPeriod] = useState<Period>(() => (localStorage.getItem(PERIOD_KEY) as Period) || "30d");
+  const [custom, setCustom] = useState<Custom>(savedCustom);
+  const [draft, setDraft] = useState<Custom>(custom);
   const [project, setProject] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [data, setData] = useState<OverviewData | null>(null);
@@ -34,12 +44,21 @@ export default function OverviewPage() {
     setLoading(true);
     supabase.rpc("workspace_overview", {
       p_workspace: ws.id, p_period: period, p_project: project || null,
+      ...(period === "custom" ? { p_from: custom.from, p_to: custom.to } : {}),
       p_only_user: isAdmin ? null : session!.user.id,
     }).then(({ data }) => { if (live) { setData(data as OverviewData); setLoading(false); } });
     return () => { live = false; };
-  }, [ws.id, period, project, isAdmin, session]);
+  }, [ws.id, period, custom, project, isAdmin, session]);
 
-  const periodLabel = PERIODS.find((p) => p.value === period)!.label.toLowerCase();
+  const periodLabel = period === "custom"
+    ? (custom.from === custom.to ? `on ${fmtDay(custom.from)}` : `${fmtDay(custom.from)} – ${fmtDay(custom.to)}`)
+    : PERIODS.find((p) => p.value === period)!.label.toLowerCase();
+  const today = ymd(new Date());
+  const draftOk = draft.from && draft.to && draft.from <= draft.to && draft.to <= today && draft.from >= "2020-01-01";
+  const applyCustom = () => {
+    if (!draftOk) return;
+    setCustom(draft); localStorage.setItem(CUSTOM_KEY, JSON.stringify(draft));
+  };
   const goLeads = (params: Record<string, string>) => {
     const q = new URLSearchParams({ ...(project ? { project } : {}), ...params });
     navigate(`/?${q}`);
@@ -68,6 +87,18 @@ export default function OverviewPage() {
         </div>
       </header>
 
+      {period === "custom" && (
+        <div className="custom-range card">
+          <label>From<input type="date" value={draft.from} max={draft.to || today} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
+          <label>To<input type="date" value={draft.to} min={draft.from} max={today} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
+          <button className="btn primary" disabled={!draftOk || (draft.from === custom.from && draft.to === custom.to)} onClick={applyCustom}>Apply</button>
+          <span className="muted small">
+            {!draftOk && draft.from && draft.to ? "“From” must be on or before “To”, and not in the future." :
+              `Showing ${periodLabel}. Compared with the same number of days just before.`}
+          </span>
+        </div>
+      )}
+
       <GettingStarted onAddLead={() => navigate("/?add=1")} />
 
       {!data ? <div className="card"><div className="spinner" /></div> : (
@@ -83,7 +114,7 @@ export default function OverviewPage() {
 
               <section className="card">
                 <div className="card-head">
-                  <h3>Leads by {data.trend_unit === "week" ? "week" : "day"}</h3>
+                  <h3>Leads by {data.trend_unit}</h3>
                   <span className="muted small">{period === "today" ? "Last 14 days" : `Coloured by source, ${periodLabel}`}</span>
                 </div>
                 <Trend d={data} />

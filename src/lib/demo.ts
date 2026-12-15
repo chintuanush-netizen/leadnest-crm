@@ -415,7 +415,7 @@ export const demoClient: any = {
       const data = computeOverview({
         leads: db.leads.filter((l) => l.workspace_id === ws) as any, activities: db.lead_activities.filter((a) => a.workspace_id === ws) as any,
         projects: db.projects.filter((p) => p.workspace_id === ws) as any, members,
-        period: args.p_period, project: args.p_project ?? null, onlyUser: args.p_only_user ?? null,
+        period: args.p_period, custom: args.p_from ? { from: args.p_from, to: args.p_to } : null, project: args.p_project ?? null, onlyUser: args.p_only_user ?? null,
       });
       return { data, error: null };
     }
