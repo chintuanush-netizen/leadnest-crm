@@ -11,7 +11,7 @@ export const PLANS: { tier: Tier; name: string; for: string; monthly: number; ye
   { tier: "starter", name: "Starter", for: "Solo agents & channel partners", monthly: 999, yearly: 9990,
     features: ["2 team members", "3 lead sources", "Follow-ups, call log, import & export", "Automatic AI lead scoring", "100 AI WhatsApp drafts & notes / month", "30 Ask AI questions / month"] },
   { tier: "pro", name: "Pro", for: "Builders & sales teams", monthly: 2999, yearly: 29990, popular: true,
-    features: ["10 team members", "Unlimited lead sources", "Everything in Starter", "Automatic WhatsApp first reply", "500 AI WhatsApp drafts & notes / month", "200 Ask AI questions / month", "Same-day WhatsApp support"] },
+    features: ["10 team members", "Unlimited lead sources", "Everything in Starter", "Automatic WhatsApp first reply", "500 AI WhatsApp drafts & notes / month", "200 Ask AI questions / month", "Same-day email support"] },
   { tier: "business", name: "Business", for: "Large builders & agencies", monthly: 9999, yearly: 99990,
     features: ["30 team members", "Unlimited lead sources", "Everything in Pro", "2,500 AI WhatsApp drafts & notes / month", "1,000 Ask AI questions / month", "Priority support + setup done for you"] },
 ];
@@ -189,7 +189,7 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
               <button className={cycle === "yearly" ? "on" : ""} onClick={() => setCycle("yearly")}>Yearly <span className="save">2 months free</span></button>
             </div>
             {ready === false && (
-              <div className="notice warn small">Online payment is being set up. To subscribe now, <a href={contactLink(ws, "subscribe to a plan")} target="_blank" rel="noreferrer">message Leadnest on WhatsApp</a>.</div>
+              <div className="notice warn small">Online payment is being set up. To subscribe now, <a href={contactLink(ws, "subscribe to a plan")}>email Leadnest</a>.</div>
             )}
             {error && <div className="notice error small">{error}</div>}
             {paidActive && (
@@ -225,7 +225,7 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
             </div>
             <p className="muted small center">
               Prices exclusive of GST. Pay with UPI Autopay, card or net banking; renews automatically, cancel any time.
-              Extra team member ₹299/month · AI top-up ₹299: <a href={contactLink(ws, "add seats or an AI top-up")} target="_blank" rel="noreferrer">ask on WhatsApp</a>.
+              Extra team member ₹299/month · AI top-up ₹299: <a href={contactLink(ws, "add seats or an AI top-up")}>email us</a>.
             </p>
           </>
         )}

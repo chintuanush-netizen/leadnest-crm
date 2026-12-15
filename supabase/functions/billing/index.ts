@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     return json({ quotes: out, pending: ws.pending_plan });
   }
 
-  if (!billingReady()) return json({ error: "Online payment is being set up. Please contact Leadnest on WhatsApp to subscribe." }, 503);
+  if (!billingReady()) return json({ error: "Online payment is being set up. Please email contact@leadnestmarketingco.com to subscribe." }, 503);
 
   try {
     if (action === "subscribe") {

@@ -52,6 +52,6 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   } catch (e) {
     console.error("delete-account", user.id, e);
-    return json({ error: "Could not delete the account. Please contact Leadnest support on WhatsApp." }, 500);
+    return json({ error: "Could not delete the account. Please email contact@leadnestmarketingco.com." }, 500);
   }
 });

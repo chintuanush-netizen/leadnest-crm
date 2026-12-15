@@ -41,7 +41,7 @@ export default function AiUsageCard({ ws }: { ws: Workspace & { ai_tier?: string
         );
       })}
       {anyHigh && !isApp && (
-        <a className="btn small" href={contactLink(ws, "top up AI or upgrade my plan")} target="_blank" rel="noreferrer">Top up or upgrade on WhatsApp</a>
+        <a className="btn small" href={contactLink(ws, "top up AI or upgrade my plan")}>Top up or upgrade by email</a>
       )}
     </section>
   );

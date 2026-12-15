@@ -1,8 +1,9 @@
 import type { Workspace } from "./types";
 
-export const LEADNEST_WHATSAPP = "917330804558";
+export const LEADNEST_EMAIL = "contact@leadnestmarketingco.com";
+/** Email Leadnest (support goes by email only). */
 export const contactLink = (ws?: Workspace | null, why = "continue using Leadnest CRM") =>
-  `https://wa.me/${LEADNEST_WHATSAPP}?text=${encodeURIComponent(`Hi, I'd like to ${why}${ws ? ` for "${ws.name}"` : ""}.`)}`;
+  `mailto:${LEADNEST_EMAIL}?subject=${encodeURIComponent(`Leadnest CRM: ${why}${ws ? ` (${ws.name})` : ""}`)}&body=${encodeURIComponent(`Hi Leadnest team,\n\nI'd like to ${why}${ws ? ` for the workspace "${ws.name}"` : ""}.\n\n`)}`;
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 

@@ -6,7 +6,7 @@ import nodemailer from "npm:nodemailer@6.9.16";
 import { admin, json } from "../_shared/leads.ts";
 
 const SITE = "https://crm.leadnestmarketingco.com";
-const WA = "917330804558";
+const SUPPORT = "contact@leadnestmarketingco.com";
 const DAY = 864e5;
 const IST = 5.5 * 3600e3;
 const istDate = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
@@ -34,7 +34,7 @@ function copy(kind: Kind, trial: boolean, ws: string, end: string) {
 function html(name: string, ws: string, kind: Kind, trial: boolean, end: string) {
   const { lead } = copy(kind, trial, ws, end);
   const pay = `${SITE}/settings?plans=1`;
-  const wa = `https://wa.me/${WA}?text=${encodeURIComponent(`Hi, I'd like help choosing a Leadnest CRM plan for "${ws}".`)}`;
+  const mail = `mailto:${SUPPORT}?subject=${encodeURIComponent(`Leadnest CRM plan question (${ws})`)}`;
   return `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;border:1px solid #e9e9ec">
@@ -43,7 +43,7 @@ function html(name: string, ws: string, kind: Kind, trial: boolean, end: string)
 <p style="font-size:15px;line-height:1.6;margin:0 0 20px;color:#3f3f46">${lead}</p>
 <p style="margin:0 0 22px"><a href="${pay}" style="background:#e5383b;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 24px;border-radius:9px;display:inline-block">Choose a plan</a></p>
 <p style="font-size:13.5px;line-height:1.6;color:#71717a;margin:0 0 6px">Plans from ₹999/month (Starter), ₹2,999/month (Pro) or ₹9,999/month (Business). Yearly plans get 2 months free.</p>
-<p style="font-size:13.5px;line-height:1.6;color:#71717a;margin:0 0 24px">Questions? <a href="${wa}" style="color:#e5383b">Message us on WhatsApp</a>.</p></td></tr>
+<p style="font-size:13.5px;line-height:1.6;color:#71717a;margin:0 0 24px">Questions? Email us at <a href="${mail}" style="color:#e5383b">${SUPPORT}</a>.</p></td></tr>
 <tr><td style="padding:16px 30px 24px;border-top:1px solid #f0f0f2;font-size:12px;color:#a1a1aa">Workspace: ${esc(ws)} · Leadnest Marketing Co. (OPC) Pvt. Ltd., Hyderabad</td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       for (const t of j.to) {
         try {
           await client.sendMail({
-            from: "Leadnest CRM <noreply@leadnestmarketingco.com>", to: t.email,
+            from: "Leadnest CRM <noreply@leadnestmarketingco.com>", replyTo: SUPPORT, to: t.email,
             subject: copy(j.kind, j.trial, j.wsName, j.end).subject,
             text: `Hi ${t.name}, choose a plan at ${SITE}/settings?plans=1`,
             html: html(t.name, j.wsName, j.kind, j.trial, j.end),

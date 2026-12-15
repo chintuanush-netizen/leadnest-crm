@@ -27,7 +27,7 @@ export default function LockedScreen() {
         </p>
         <div className="notice ok small">Your leads are safe. Every source keeps collecting new enquiries while you renew.</div>
         {isAdmin && !paused && !isApp && <button className="btn primary block" onClick={() => setPicking(true)}>Choose a plan</button>}
-        {isAdmin && (paused || !isApp) && <a className={`btn block ${paused ? "primary" : "ghost"}`} href={contactLink(ws, paused ? "turn my account back on" : "renew my plan")} target="_blank" rel="noreferrer">{paused ? "Contact Leadnest on WhatsApp" : "Talk to us on WhatsApp"}</a>}
+        {isAdmin && (paused || !isApp) && <a className={`btn block ${paused ? "primary" : "ghost"}`} href={contactLink(ws, paused ? "turn my account back on" : "renew my plan")}>{paused ? "Email Leadnest" : "Questions? Email us"}</a>}
         {workspaces.length > 1 && (
           <label>Switch workspace
             <select value={ws.id} onChange={(e) => setCurrent(e.target.value)}>

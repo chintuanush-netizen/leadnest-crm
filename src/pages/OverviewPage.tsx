@@ -484,7 +484,7 @@ function AccountCard() {
           <span>Lead sources <b>{plan.sources_used} / {plan.sources_limit >= 1000 ? "∞" : plan.sources_limit}</b></span>
         </div>
       )}
-      {(trial || st.tone !== "ok") && !isApp && <a className="btn primary small" href={contactLink(ws, "choose a plan")} target="_blank" rel="noreferrer">Choose a plan</a>}
+      {(trial || st.tone !== "ok") && !isApp && <a className="btn primary small" href="/settings?plans=1">Choose a plan</a>}
     </section>
   );
 }

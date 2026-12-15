@@ -186,7 +186,7 @@ export default function SettingsPage() {
               {ws.rzp_subscription_id && !ws.pending_plan && ws.sub_status !== "cancelling" && ws.sub_status !== "cancelled" && (
                 <button className="link small" onClick={cancelRenewal}>Turn off auto-renew</button>
               )}
-              <a className="link small" href={contactLink(ws, "ask about my plan")} target="_blank" rel="noreferrer">Questions? WhatsApp us</a>
+              <a className="link small" href={contactLink(ws, "ask about my plan")}>Questions? Email us</a>
             </div>}
           </section>
         </>

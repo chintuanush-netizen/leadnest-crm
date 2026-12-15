@@ -99,7 +99,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <ThemeSwitch compact />
           {plan && (current?.plan !== "active" || plan.tone !== "ok") && (
             isAdmin && plan.tone !== "ok" && !isApp
-              ? <a className={`trial ${plan.tone}`} href={contactLink(current, "choose a plan")} target="_blank" rel="noreferrer">{plan.label} · Upgrade</a>
+              ? <a className={`trial ${plan.tone}`} href="/settings?plans=1">{plan.label} · Upgrade</a>
               : <div className={`trial ${plan.tone}`}>{plan.label}</div>
           )}
           <div className="muted small ellipsis" title={session?.user.email}>{session?.user.email}</div>
