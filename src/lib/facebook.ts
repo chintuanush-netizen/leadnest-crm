@@ -10,6 +10,38 @@ const CONFIG_ID = import.meta.env.VITE_META_CONFIG_ID as string | undefined;
 
 export const metaConfigured = Boolean(APP_ID);
 
+// ---------- Android app: Facebook login in the phone's browser ----------
+export const APP_REDIRECT = "https://crm.leadnestmarketingco.com/fb-callback.html";
+const STATE_KEY = "ln-fb-state";
+export const FB_CODE_KEY = "ln-fb-code";
+
+/** Opens Facebook's login in Chrome; Facebook returns to the app with a one-time code. */
+export async function facebookLoginInBrowser(): Promise<void> {
+  if (!APP_ID) throw new Error("VITE_META_APP_ID is not set");
+  const state = crypto.randomUUID();
+  localStorage.setItem(STATE_KEY, state);
+  localStorage.removeItem(FB_CODE_KEY);
+  const qs = new URLSearchParams({
+    client_id: APP_ID, redirect_uri: APP_REDIRECT, state, response_type: "code",
+    ...(CONFIG_ID ? { config_id: CONFIG_ID, override_default_response_type: "true" } : { scope: SCOPE, auth_type: "rerequest" }),
+  });
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url: `https://www.facebook.com/${VERSION}/dialog/oauth?${qs}`, presentationStyle: "popover" });
+}
+
+/** Called when Facebook sends the person back into the app. Returns the code if the state matches. */
+export function takeFacebookCode(): string | null {
+  try {
+    const raw = localStorage.getItem(FB_CODE_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(FB_CODE_KEY);
+    const { code, state } = JSON.parse(raw);
+    const expected = localStorage.getItem(STATE_KEY);
+    localStorage.removeItem(STATE_KEY);
+    return code && state && state === expected ? code : null;
+  } catch { return null; }
+}
+
 // Permissions needed to subscribe a page to Lead Ads and read the leads.
 const SCOPE = [
   "pages_show_list", "pages_read_engagement", "pages_manage_metadata",

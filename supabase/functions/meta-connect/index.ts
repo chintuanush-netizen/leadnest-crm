@@ -3,10 +3,14 @@
 //
 //   { action: "list_pages",   workspace_id, user_token }
 //   { action: "connect_page", workspace_id, user_token, page_id, project_id? }
+//   { action: "exchange_code", workspace_id, code }   (Android app: Facebook login in the browser)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { admin, corsHeaders, GRAPH, json } from "../_shared/leads.ts";
 
 interface Page { id: string; name: string; access_token: string }
+
+// Must match the "Valid OAuth Redirect URI" in the Meta app (Facebook Login for Business settings)
+const APP_REDIRECT = "https://crm.leadnestmarketingco.com/fb-callback.html";
 
 const REQUIRED_PERMS = ["leads_retrieval", "pages_manage_metadata", "pages_read_engagement", "pages_show_list", "pages_manage_ads"];
 
@@ -47,14 +51,29 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Not signed in" }, 401);
 
   const body = await req.json().catch(() => ({}));
-  const { action, workspace_id, user_token, page_id, project_id } = body;
-  if (!workspace_id || !user_token) return json({ error: "workspace_id and user_token are required" }, 400);
+  const { action, workspace_id, page_id, project_id } = body;
+  let { user_token } = body;
+  if (!workspace_id) return json({ error: "workspace_id is required" }, 400);
 
   const { data: member } = await admin.from("workspace_members").select("role")
     .eq("workspace_id", workspace_id).eq("user_id", user.id).maybeSingle();
   if (!member || !["owner", "admin"].includes(member.role)) {
     return json({ error: "Only workspace admins can connect Facebook pages" }, 403);
   }
+
+  // Android app: Facebook login happened in the browser and sent back a one-time code
+  if (action === "exchange_code") {
+    if (!body.code) return json({ error: "code is required" }, 400);
+    const qs = new URLSearchParams({
+      client_id: Deno.env.get("META_APP_ID")!, client_secret: Deno.env.get("META_APP_SECRET")!,
+      redirect_uri: APP_REDIRECT, code: String(body.code),
+    });
+    const r = await fetch(`${GRAPH}/oauth/access_token?${qs}`);
+    const j = await r.json();
+    if (j.error || !j.access_token) return json({ error: j.error?.message ?? "Facebook login failed. Please try again." }, 400);
+    return json({ user_token: j.access_token });
+  }
+  if (!user_token) return json({ error: "user_token is required" }, 400);
 
   try {
     const longToken = await longLivedUserToken(user_token);

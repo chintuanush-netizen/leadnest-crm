@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Back to Leadnest CRM</title>
+<style>
+  body{margin:0;font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:#f7f7f8;color:#18181b;display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}
+  img{width:64px;height:64px;margin-bottom:14px} h1{font-size:20px;margin:0 0 6px} p{color:#71717a;margin:0 0 20px}
+  a.btn{display:inline-block;font-weight:600;background:#18181b;color:#fff;border-radius:10px;padding:13px 24px;text-decoration:none}
+</style></head>
+<body><div>
+  <img src="/icon-192.png" alt="">
+  <h1 id="t">Facebook connected</h1>
+  <p id="m">Taking you back to the Leadnest CRM app…</p>
+  <a class="btn" id="b" href="#">Return to the app</a>
+</div>
+<script>
+  // Facebook login (Android app) lands here; hand the one-time code back to the app.
+  var q = new URLSearchParams(location.search);
+  var pass = new URLSearchParams();
+  ["code", "state", "error", "error_description"].forEach(function (k) { if (q.get(k)) pass.set(k, q.get(k)); });
+  if (q.get("error")) {
+    document.getElementById("t").textContent = "Facebook login was cancelled";
+    document.getElementById("m").textContent = "Go back to the app and tap “Continue with Facebook” to try again.";
+  }
+  var intent = "intent://meta-callback?" + pass.toString() +
+    "#Intent;scheme=com.leadnestmarketingco.crm;package=com.leadnestmarketingco.crm;end";
+  document.getElementById("b").href = intent;
+  setTimeout(function () { location.href = intent; }, 300);
+</script>
+</body></html>

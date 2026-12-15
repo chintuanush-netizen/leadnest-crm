@@ -4,7 +4,7 @@ import { functionsUrl, supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import type { Integration, IntegrationType, Project } from "../lib/types";
 import { randomKey, timeAgo } from "../lib/format";
-import { facebookLogin, metaConfigured } from "../lib/facebook";
+import { FB_CODE_KEY, facebookLogin, facebookLoginInBrowser, metaConfigured, takeFacebookCode } from "../lib/facebook";
 import WhatsAppAutoReply from "../components/WhatsAppAutoReply";
 
 const TYPES: { type: IntegrationType; title: string; blurb: string; badge: string }[] = [
@@ -27,7 +27,7 @@ export default function IntegrationsPage() {
   const wsId = current!.id;
   const [items, setItems] = useState<Integration[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [adding, setAdding] = useState<IntegrationType | null>(null);
+  const [adding, setAdding] = useState<IntegrationType | null>(() => (localStorage.getItem(FB_CODE_KEY) || new URLSearchParams(location.search).get("meta") ? "meta" : null));
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -301,6 +301,33 @@ function MetaConnect({ wsId, projects, onClose, onDone }: {
     setBusy(false);
   }
 
+  // Android app: login runs in the browser and returns here with a one-time code
+  async function loginInApp() {
+    setBusy(true); setError("");
+    try { await facebookLoginInBrowser(); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+  useEffect(() => {
+    if (!isApp) return;
+    async function onCode() {
+      const code = takeFacebookCode();
+      if (!code) return;
+      setBusy(true); setError("");
+      try {
+        const { user_token } = await call({ action: "exchange_code", code });
+        setToken(user_token);
+        const data = await call({ action: "list_pages", user_token });
+        setPages(data.pages ?? []);
+        if (data.pages?.length === 1) setPageId(data.pages[0].id);
+        if (!data.pages?.length) setError("No Facebook pages found. Make sure you selected your pages on Facebook.");
+      } catch (e) { setError((e as Error).message); }
+      setBusy(false);
+    }
+    onCode();
+    window.addEventListener("ln-fb-code", onCode);
+    return () => window.removeEventListener("ln-fb-code", onCode);
+  }, []);
+
   async function connect() {
     setBusy(true); setError("");
     try {
@@ -318,9 +345,8 @@ function MetaConnect({ wsId, projects, onClose, onDone }: {
         ) : !token ? (
           <>
             <p className="muted">Sign in with the Facebook account that manages your business page. We'll subscribe the page so every lead form submission arrives here instantly.</p>
-            {isApp
-              ? <p className="notice small">Connecting Facebook needs a browser. Open <b>crm.leadnestmarketingco.com</b> on a computer, go to Lead sources and click “Continue with Facebook”. Leads will then arrive here in the app too.</p>
-              : <button className="btn facebook block" onClick={login} disabled={busy}>{busy ? "Opening Facebook…" : "Continue with Facebook"}</button>}
+            <button className="btn facebook block" onClick={isApp ? loginInApp : login} disabled={busy}>{busy ? "Opening Facebook…" : "Continue with Facebook"}</button>
+            {isApp && <p className="muted small" style={{ marginTop: 8 }}>Facebook opens in your browser. After you approve, you'll come straight back here to pick your page.</p>}
           </>
         ) : (
           <>

@@ -17,6 +17,15 @@ export async function initNative() {
     if (canGoBack && location.pathname !== "/") history.back();
     else App.exitApp();
   });
+  // Facebook login (Lead Ads connect) comes back as com.leadnestmarketingco.crm://meta-callback?code=…&state=…
+  App.addListener("appUrlOpen", async ({ url }) => {
+    if (!url.includes("meta-callback")) return;
+    const q = new URL(url.replace(/^[a-z.]+:\/\//, "https://app/")).searchParams;
+    localStorage.setItem("ln-fb-code", JSON.stringify({ code: q.get("code"), state: q.get("state"), error: q.get("error_description") }));
+    import("@capacitor/browser").then(({ Browser }) => Browser.close().catch(() => {}));
+    window.dispatchEvent(new Event("ln-fb-code"));
+    if (!location.pathname.startsWith("/integrations")) location.href = "/integrations?meta=1";
+  });
   SplashScreen.hide().catch(() => {});
 }
 
