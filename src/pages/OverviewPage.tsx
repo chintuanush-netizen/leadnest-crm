@@ -1,4 +1,3 @@
-import { isApp } from "../lib/native";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSession } from "../context/Session";
@@ -484,7 +483,7 @@ function AccountCard() {
           <span>Lead sources <b>{plan.sources_used} / {plan.sources_limit >= 1000 ? "∞" : plan.sources_limit}</b></span>
         </div>
       )}
-      {(trial || st.tone !== "ok") && !isApp && <a className="btn primary small" href={contactLink(ws, "choose a plan")} target="_blank" rel="noreferrer">Choose a plan</a>}
+      {(trial || st.tone !== "ok") && <a className="btn primary small" href={contactLink(ws, "choose a plan")} target="_blank" rel="noreferrer">Choose a plan</a>}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { signOut } from "../lib/signout";
 import { useEffect, useState, type ReactNode } from "react";
-import { initPush, isApp } from "../lib/native";
+import { initPush } from "../lib/native";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
@@ -98,7 +98,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="sidebar-foot">
           <ThemeSwitch compact />
           {plan && (current?.plan !== "active" || plan.tone !== "ok") && (
-            isAdmin && plan.tone !== "ok" && !isApp
+            isAdmin && plan.tone !== "ok"
               ? <a className={`trial ${plan.tone}`} href={contactLink(current, "choose a plan")} target="_blank" rel="noreferrer">{plan.label} · Upgrade</a>
               : <div className={`trial ${plan.tone}`}>{plan.label}</div>
           )}
