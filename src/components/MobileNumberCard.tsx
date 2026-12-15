@@ -14,7 +14,7 @@ export default function MobileNumberCard() {
   return (
     <section className="card" id="mobile">
       <h2>Mobile number</h2>
-      <p className="muted small">Sign in with a one-time code sent by SMS, and let your team invite you by mobile number.</p>
+      <p className="muted small">Sign in with a one-time code sent on WhatsApp, and let your team invite you by mobile number.</p>
       {done && <div className="notice ok small">{done}</div>}
       {editing ? (
         <PhoneOtp mode="change" submitLabel="Send OTP" onCancel={() => setEditing(false)}

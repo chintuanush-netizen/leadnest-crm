@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 import { e164, otpError, prettyPhone, tenDigits } from "../lib/phone";
 
 /**
- * Mobile number → SMS code.
+ * Mobile number → WhatsApp code.
  * mode "signin": signs in (or creates an account) with the number.
  * mode "change": adds / changes the verified number on the signed-in account.
  */
@@ -43,7 +43,7 @@ export default function PhoneOtp({ mode, onDone, onCancel, submitLabel }: {
     e.preventDefault();
     if (!sentTo) return;
     const token = code.replace(/\D/g, "");
-    if (token.length !== 6) return setError("Enter the 6-digit code from the SMS");
+    if (token.length !== 6) return setError("Enter the 6-digit code from WhatsApp");
     setBusy(true); setError("");
     const { error } = await supabase.auth.verifyOtp({ phone: sentTo, token, type: mode === "signin" ? "sms" : "phone_change" });
     setBusy(false);
@@ -69,7 +69,7 @@ export default function PhoneOtp({ mode, onDone, onCancel, submitLabel }: {
   }
   return (
     <form className="phone-otp" onSubmit={verify}>
-      <p className="small">We sent a 6-digit code to <b>{prettyPhone(sentTo)}</b>.{" "}
+      <p className="small">We sent a 6-digit code on WhatsApp to <b>{prettyPhone(sentTo)}</b>.{" "}
         <button type="button" className="link small" onClick={() => { setSentTo(null); setError(""); }}>Change number</button></p>
       <label>Code
         <input ref={codeRef} className="otp-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}

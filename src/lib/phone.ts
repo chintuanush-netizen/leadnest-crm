@@ -36,9 +36,10 @@ export const accountLabel = (s?: Session | null) => s?.user.email || prettyPhone
 /** Friendlier text for common auth errors. */
 export function otpError(message: string): string {
   const m = message.toLowerCase();
-  if (m.includes("expired") || m.includes("invalid") && m.includes("otp") || m.includes("token has expired")) return "That code is wrong or has expired. Check the SMS or send a new code.";
+  if (m.includes("expired") || m.includes("invalid") && m.includes("otp") || m.includes("token has expired")) return "That code is wrong or has expired. Check WhatsApp or send a new code.";
   if (m.includes("rate") || m.includes("too many") || m.includes("security purposes")) return "Too many attempts. Please wait a minute and try again.";
   if (m.includes("indian mobile")) return "Please use an Indian mobile number (+91).";
+  if (m.includes("could not send")) return "We couldn't send the code. Check this number uses WhatsApp, then try again.";
   if (m.includes("already") && m.includes("registered") || m.includes("phone_exists")) return "This number is already linked to another Leadnest account.";
   if (m.includes("unsupported phone provider") || m.includes("phone") && m.includes("disabled") || m.includes("not set up")) return "Mobile login isn't available yet. Please use email for now.";
   return message;
