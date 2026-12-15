@@ -7,6 +7,20 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { admin, corsHeaders, json } from "../_shared/leads.ts";
 import { activate, billingReady, type Cycle, logEvent, planId, PRICES, rzp, rzpKeyId, type Tier, verifyCheckout } from "../_shared/billing.ts";
 
+const TIER_NAMES: Record<string, string> = { starter: "Starter", pro: "Pro", business: "Business" };
+/** A message if this workspace must not start a new paid plan right now, else null. */
+export function paidPeriodLock(ws: { plan: string; ai_tier: string | null; paid_until: string | null; rzp_subscription_id: string | null; sub_status: string | null }): string | null {
+  if (ws.plan !== "active" || !ws.paid_until) return null;
+  const left = (Date.parse(ws.paid_until) - Date.now()) / 864e5;
+  if (left <= 0) return null;
+  const until = new Date(ws.paid_until).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const name = TIER_NAMES[ws.ai_tier ?? "pro"] ?? "Pro";
+  const renewing = ws.rzp_subscription_id && !["cancelling", "cancelled", "halted", "completed"].includes(ws.sub_status ?? "");
+  if (renewing) return `You're already on the ${name} plan and it renews automatically. To upgrade or change plans, message Leadnest on WhatsApp and we'll switch it without charging you twice.`;
+  if (left > 7) return `You're on the ${name} plan until ${until}. You can renew in the last 7 days. To upgrade sooner, message Leadnest on WhatsApp.`;
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -28,13 +42,16 @@ Deno.serve(async (req) => {
   if (!member || !["owner", "admin"].includes(member.role)) return json({ error: "Only the workspace owner or an admin can manage billing" }, 403);
   if (!billingReady()) return json({ error: "Online payment is being set up. Please contact Leadnest on WhatsApp to subscribe." }, 503);
 
-  const { data: ws } = await admin.from("workspaces").select("id, name, rzp_subscription_id, sub_status").eq("id", workspace_id).maybeSingle();
+  const { data: ws } = await admin.from("workspaces").select("id, name, plan, ai_tier, billing_cycle, paid_until, rzp_subscription_id, sub_status").eq("id", workspace_id).maybeSingle();
   if (!ws) return json({ error: "Workspace not found" }, 404);
 
   try {
     if (action === "subscribe") {
       const tier = body.tier as Tier, cycle = body.cycle as Cycle;
       if (!PRICES[tier]?.[cycle]) return json({ error: "Unknown plan" }, 400);
+      // Never charge for a plan while a paid plan is still running (trials can always buy).
+      const lock = paidPeriodLock(ws);
+      if (lock) return json({ error: lock, code: "plan_active" }, 409);
       const plan_id = await planId(tier, cycle);
       const sub = await rzp<{ id: string; short_url?: string }>("POST", "/subscriptions", {
         plan_id, quantity: 1, customer_notify: 1,

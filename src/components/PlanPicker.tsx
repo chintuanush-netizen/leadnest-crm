@@ -62,6 +62,10 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
   const [done, setDone] = useState("");
   const [ready, setReady] = useState<boolean | null>(null);
   const currentTier = ws.plan === "active" ? ws.ai_tier : null;
+  // While a paid plan is running nothing can be bought here (upgrades go through Leadnest), so no one pays twice
+  const daysLeft = ws.plan === "active" && ws.paid_until ? (Date.parse(ws.paid_until) - Date.now()) / 864e5 : 0;
+  const renewing = !!ws.rzp_subscription_id && !["cancelling", "cancelled", "halted", "completed"].includes(ws.sub_status ?? "");
+  const locked = daysLeft > 0 && (renewing || daysLeft > 7);
 
   useEffect(() => { billing<{ ready: boolean }>({ action: "status" }).then((s) => setReady(s.ready), () => setReady(false)); }, []);
 
@@ -119,10 +123,16 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
               <div className="notice warn small">Online payment is being set up. To subscribe now, <a href={contactLink(ws, "subscribe to a plan")} target="_blank" rel="noreferrer">message Leadnest on WhatsApp</a>.</div>
             )}
             {error && <div className="notice error small">{error}</div>}
+            {locked && (
+              <div className="notice small">
+                You're on the <b>{PLANS.find((x) => x.tier === currentTier)?.name ?? "Pro"}</b> plan{renewing ? ", renewing automatically" : ` until ${new Date(ws.paid_until!).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}.
+                {" "}To upgrade, <a href={contactLink(ws, "upgrade my plan")} target="_blank" rel="noreferrer">message Leadnest on WhatsApp</a> and we'll switch you without charging twice.
+              </div>
+            )}
             <div className="plans-grid">
               {PLANS.map((p) => {
                 const price = cycle === "monthly" ? p.monthly : p.yearly;
-                const isCurrent = currentTier === p.tier && (ws.billing_cycle ?? "monthly") === cycle;
+                const isCurrent = currentTier === p.tier && daysLeft > 0;
                 return (
                   <div key={p.tier} className={`plan-card ${p.popular ? "popular" : ""}`}>
                     {p.popular && <span className="plan-badge">Most popular</span>}
@@ -131,8 +141,8 @@ function PlanPickerWeb({ onClose, onPaid }: { onClose: () => void; onPaid: () =>
                     <div className="plan-price">{inr(price)}<span className="muted small">/{cycle === "monthly" ? "month" : "year"}</span></div>
                     <p className="muted small plan-sub">{cycle === "yearly" ? `= ${inr(Math.round(p.yearly / 12))}/month, billed yearly` : `or ${inr(p.yearly)}/year (2 months free)`}</p>
                     <ul>{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
-                    <button className={`btn block ${p.popular ? "primary" : ""}`} disabled={!!busy || ready === false || isCurrent} onClick={() => choose(p.tier)}>
-                      {isCurrent ? "Current plan" : busy === p.tier ? "Opening payment…" : `Choose ${p.name}`}
+                    <button className={`btn block ${p.popular ? "primary" : ""}`} disabled={!!busy || ready === false || locked} onClick={() => choose(p.tier)}>
+                      {isCurrent ? (locked ? "Current plan" : `Renew ${p.name}`) : busy === p.tier ? "Opening payment…" : locked ? (PLANS.findIndex((x) => x.tier === p.tier) > PLANS.findIndex((x) => x.tier === currentTier) ? "Upgrade via WhatsApp" : "Not available") : `Choose ${p.name}`}
                     </button>
                   </div>
                 );
