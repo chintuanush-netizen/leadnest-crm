@@ -1,3 +1,4 @@
+import { signOut } from "../lib/signout";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -29,7 +30,7 @@ export default function InvitePage({ token }: { token: string }) {
             <h2>Couldn't join</h2>
             <div className="notice error">{error}</div>
             <p className="muted small">Signed in as {session?.user.email}.</p>
-            <button className="btn" onClick={() => supabase.auth.signOut()}>Use another account</button>{" "}
+            <button className="btn" onClick={() => signOut()}>Use another account</button>{" "}
             <button className="btn ghost" onClick={() => navigate("/", { replace: true })}>Go to my workspace</button>
           </>
         ) : (

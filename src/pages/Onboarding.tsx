@@ -1,3 +1,4 @@
+import { signOut } from "../lib/signout";
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
@@ -36,7 +37,7 @@ export default function Onboarding() {
         </label>
         {error && <div className="notice error">{error}</div>}
         <button className="btn primary block" disabled={busy}>{busy ? "Creating…" : "Create workspace"}</button>
-        <button type="button" className="link small" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        <button type="button" className="link small" onClick={() => signOut()}>Sign out</button>
       </form>
     </div>
   );

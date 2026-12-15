@@ -13,9 +13,11 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    appendUserAgent: "LeadnestCRMApp",
+    // "/push" tells the web app this build includes Firebase, so it may register for notifications
+    appendUserAgent: process.env.LN_PUSH ? "LeadnestCRMApp/push" : "LeadnestCRMApp",
   },
   plugins: {
+    PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
     SplashScreen: { launchShowDuration: 800, backgroundColor: "#ffffff", showSpinner: false },
   },
 };

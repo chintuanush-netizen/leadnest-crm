@@ -635,3 +635,4 @@ a.trial { text-decoration: none; }
 .btn.danger:disabled { opacity: .45; }
 .btn.danger-outline { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
 .del-list { padding-left: 18px; margin: 6px 0 10px; }
+label.check { flex-direction: row; font-weight: 400; font-size: 14px; color: var(--ink-2); margin-bottom: 0; }

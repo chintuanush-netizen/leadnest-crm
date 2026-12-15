@@ -7,6 +7,7 @@ import AiUsageCard from "../components/AiUsageCard";
 import PlanPicker, { billing, PLANS } from "../components/PlanPicker";
 import ThemeSwitch from "../components/ThemeSwitch";
 import DeleteAccountCard from "../components/DeleteAccountCard";
+import NotificationsCard from "../components/NotificationsCard";
 import { contactLink, planState } from "../lib/plan";
 
 export default function SettingsPage() {
@@ -94,6 +95,8 @@ export default function SettingsPage() {
           <button className="btn">Save</button>
         </div>
       </form>
+
+      <NotificationsCard />
 
       <section className="card">
         <h3>Appearance</h3>

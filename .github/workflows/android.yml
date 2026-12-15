@@ -3,7 +3,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", "capacitor.config.ts", "package.json", "package-lock.json", "public/offline.html", ".github/workflows/android.yml"]
+    paths: ["android/**", "capacitor.config.ts", "package.json", "package-lock.json", "public/offline.html", ".github/workflows/android.yml", "android/app/google-services.json"]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,7 @@ jobs:
           mkdir -p dist
           cp public/offline.html public/icon-192.png dist/
           echo '<!doctype html><meta http-equiv="refresh" content="0;url=https://crm.leadnestmarketingco.com/">' > dist/index.html
+          if [ -f android/app/google-services.json ]; then export LN_PUSH=1; echo "Firebase found: push notifications on"; fi
           npx cap sync android
 
       - name: Build test APK

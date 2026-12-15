@@ -37,7 +37,8 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(savedSize);
   const [total, setTotal] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get("lead"));
+  const [linked, setLinked] = useState<Lead | null>(null); // lead opened from a notification link
   const [adding, setAdding] = useState(() => new URLSearchParams(location.search).get("add") === "1");
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -167,7 +168,13 @@ export default function LeadsPage() {
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
   const memberById = useMemo(() => new Map(members.map((m) => [m.user_id, m])), [members]);
-  const selectedLead = leads.find((l) => l.id === selected) ?? null;
+  const selectedLead = leads.find((l) => l.id === selected) ?? (linked?.id === selected ? linked : null);
+  useEffect(() => {
+    const id = urlP.get("lead");
+    if (!id) return;
+    supabase.from("leads").select("*").eq("id", id).eq("workspace_id", wsId).maybeSingle()
+      .then(({ data }) => { if (data) setLinked(data as Lead); });
+  }, [urlP, wsId]);
 
   const ai = useAiAvailable();
   const [scoring, setScoring] = useState(false);

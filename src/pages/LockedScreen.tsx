@@ -1,3 +1,4 @@
+import { signOut } from "../lib/signout";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
 import { contactLink, planState } from "../lib/plan";
@@ -32,7 +33,7 @@ export default function LockedScreen() {
             </select>
           </label>
         )}
-        <button className="btn ghost block" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        <button className="btn ghost block" onClick={() => signOut()}>Sign out</button>
         {picking && <PlanPicker onClose={() => setPicking(false)} onPaid={() => refresh()} />}
       </div>
     </div>

@@ -52,6 +52,7 @@ const db: Record<string, Row[]> = {
   ],
   leads: [],
   lead_activities: [],
+  push_tokens: [],
 };
 
 const SAMPLE: any[][] = [

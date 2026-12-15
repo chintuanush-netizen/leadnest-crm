@@ -42,3 +42,37 @@ export function takePendingCall(): PendingCall | null {
     return age < 3 * 3600e3 ? p : null;
   } catch { return null; }
 }
+
+// ---------- Push notifications for new leads ----------
+// Only builds that include Firebase (google-services.json) say "/push" in their user agent;
+// registering without Firebase would crash older test builds, so we check first.
+export const pushCapable = isApp && /LeadnestCRMApp\/push/.test(navigator.userAgent);
+const TOKEN_KEY = "ln-push-token";
+
+/** Ask for permission (once) and register this phone for new-lead alerts. Safe to call on every login. */
+export async function initPush(save: (token: string) => Promise<unknown>) {
+  if (!pushCapable) return;
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  let perm = await PushNotifications.checkPermissions();
+  if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") perm = await PushNotifications.requestPermissions();
+  if (perm.receive !== "granted") return;
+  await PushNotifications.createChannel({
+    id: "new_leads", name: "New leads", description: "A new lead arrives or is assigned to you",
+    importance: 5, visibility: 0, sound: "default", vibration: true, lights: true, lightColor: "#E5383B",
+  }).catch(() => {});
+  await PushNotifications.removeAllListeners();
+  PushNotifications.addListener("registration", async ({ value }) => {
+    localStorage.setItem(TOKEN_KEY, value);
+    await save(value);
+  });
+  PushNotifications.addListener("registrationError", (e) => console.warn("push registration failed", e));
+  // Tapping a notification opens that lead
+  PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+    const id = (notification.data as any)?.lead_id;
+    if (id) location.href = `/?lead=${encodeURIComponent(id)}`;
+  });
+  await PushNotifications.register();
+}
+
+/** This phone's token (to remove it on sign-out). */
+export const pushToken = () => localStorage.getItem(TOKEN_KEY);

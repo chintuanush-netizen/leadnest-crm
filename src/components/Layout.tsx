@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { signOut } from "../lib/signout";
+import { useEffect, type ReactNode } from "react";
+import { initPush } from "../lib/native";
 import { NavLink } from "react-router-dom";
 import { useSession } from "../context/Session";
 import { supabase } from "../lib/supabase";
@@ -24,6 +26,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { session, workspaces, current, setCurrent, isAdmin, isPlatformAdmin } = useSession();
   const plan = current ? planState(current) : null;
   const dueCount = useFollowUpCount(current?.id, session?.user.id, isAdmin);
+  const uid = session?.user.id;
+  // Android app: register this phone for new-lead alerts
+  useEffect(() => {
+    if (uid) initPush(async (token) => { await supabase.rpc("register_push_token", { p_token: token, p_platform: "android" }); }).catch(() => {});
+  }, [uid]);
 
   const nav = [
     { to: "/overview", label: "Overview", icon: "◧", show: true },
@@ -63,7 +70,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               : <div className={`trial ${plan.tone}`}>{plan.label}</div>
           )}
           <div className="muted small ellipsis" title={session?.user.email}>{session?.user.email}</div>
-          <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
+          <button className="link" onClick={() => signOut()}>Sign out</button>
         </div>
       </aside>
       <main className="main">{children}</main>
