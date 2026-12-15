@@ -51,10 +51,21 @@ function html(name: string, ws: string, kind: Kind, trial: boolean, end: string)
 Deno.serve(async (req) => {
   const { data: ok } = await admin.rpc("check_cron_secret", { p_secret: req.headers.get("x-cron-secret") ?? "" });
   if (!ok) return json({ error: "Not allowed" }, 401);
-  const { dry = false } = await req.json().catch(() => ({}));
+  const { dry = false, verify = false } = await req.json().catch(() => ({}));
 
   const pass = Deno.env.get("SMTP_PASSWORD");
   if (!pass && !dry) return json({ skipped: "SMTP_PASSWORD not set" });
+
+  // { verify: true }: log in to the mailbox and report, without sending anything
+  if (verify) {
+    const t = nodemailer.createTransport({
+      host: Deno.env.get("SMTP_HOST") ?? "smtp.hostinger.com", port: 465, secure: true,
+      auth: { user: Deno.env.get("SMTP_USER") ?? "noreply@leadnestmarketingco.com", pass: pass! },
+    });
+    try { await t.verify(); return json({ smtp: "ok" }); }
+    catch (e) { return json({ smtp: "failed", error: String((e as Error).message ?? e).slice(0, 200) }, 500); }
+    finally { t.close(); }
+  }
 
   const today = istDate(Date.now());
   const { data: wss } = await admin.from("workspaces")
