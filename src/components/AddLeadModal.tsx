@@ -14,11 +14,37 @@ function normalizePhone(raw: string): string | null {
   return "+" + d;
 }
 
+/** Where a hand-added lead came from. Online ones are saved under the same source as automatic leads,
+ *  so Overview and filters count them together (a 99acres lead typed in = a 99acres portal lead). */
+const ORIGINS: { group: string; items: { label: string; source: string; detail: string }[] }[] = [
+  { group: "Online", items: [
+    { label: "Meta (Facebook / Instagram)", source: "meta", detail: "Added by hand" },
+    { label: "Google Ads", source: "google", detail: "Added by hand" },
+    { label: "Website / landing page", source: "website", detail: "Added by hand" },
+    { label: "99acres", source: "portal", detail: "99acres" },
+    { label: "MagicBricks", source: "portal", detail: "MagicBricks" },
+    { label: "Housing.com", source: "portal", detail: "Housing.com" },
+    { label: "NoBroker", source: "portal", detail: "NoBroker" },
+    { label: "Square Yards", source: "portal", detail: "Square Yards" },
+    { label: "WhatsApp", source: "whatsapp", detail: "Added by hand" },
+  ] },
+  { group: "Offline", items: [
+    { label: "Phone call", source: "manual", detail: "Phone call" },
+    { label: "Walk-in / site visit", source: "manual", detail: "Walk-in" },
+    { label: "Referral", source: "manual", detail: "Referral" },
+    { label: "Channel partner", source: "manual", detail: "Channel partner" },
+    { label: "Hoarding / print / newspaper", source: "manual", detail: "Hoarding / print" },
+    { label: "Event / expo", source: "manual", detail: "Event" },
+    { label: "Other", source: "manual", detail: "Other" },
+  ] },
+];
+const ALL_ORIGINS = ORIGINS.flatMap((g) => g.items);
+
 interface Props { projects: Project[]; selfId: string; onClose: () => void; onCreated: (lead: Lead) => void }
 
 export default function AddLeadModal({ projects, selfId, onClose, onCreated }: Props) {
   const { current, isAdmin } = useSession();
-  const [f, setF] = useState({ name: "", phone: "", email: "", city: "", budget: "", message: "", project_id: "", source_detail: "Walk-in" });
+  const [f, setF] = useState({ name: "", phone: "", email: "", city: "", budget: "", message: "", project_id: "", origin: "", other: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -26,11 +52,13 @@ export default function AddLeadModal({ projects, selfId, onClose, onCreated }: P
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!f.phone && !f.email) return setError("Add a phone number or email");
+    const origin = ALL_ORIGINS.find((o) => o.label === f.origin);
+    if (!origin) return setError("Choose where this lead came from");
     setBusy(true); setError("");
     const { data, error } = await supabase.from("leads").insert({
       workspace_id: current!.id,
-      source: "manual",
-      source_detail: f.source_detail || null,
+      source: origin.source,
+      source_detail: origin.label === "Other" && f.other.trim() ? f.other.trim().slice(0, 200) : origin.detail,
       name: f.name || null,
       phone: normalizePhone(f.phone),
       email: f.email ? f.email.toLowerCase() : null,
@@ -57,10 +85,16 @@ export default function AddLeadModal({ projects, selfId, onClose, onCreated }: P
           <label>City<input value={f.city} onChange={set("city")} /></label>
           <label>Budget<input value={f.budget} onChange={set("budget")} placeholder="e.g. 80L to 1Cr" /></label>
           <label>Came from
-            <select value={f.source_detail} onChange={set("source_detail")}>
-              {["Walk-in", "Referral", "Channel partner", "Hoarding / print", "Event", "Other"].map((o) => <option key={o}>{o}</option>)}
+            <select value={f.origin} onChange={set("origin")} required>
+              <option value="" disabled>Choose…</option>
+              {ORIGINS.map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.items.map((o) => <option key={o.label}>{o.label}</option>)}
+                </optgroup>
+              ))}
             </select>
           </label>
+          {f.origin === "Other" && <label>Where from?<input value={f.other} onChange={set("other")} placeholder="e.g. Newspaper ad, YouTube" maxLength={200} /></label>}
           {projects.length > 0 && (
             <label>Project
               <select value={f.project_id} onChange={set("project_id")}>
