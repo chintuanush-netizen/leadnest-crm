@@ -12,7 +12,12 @@ import ImportModal from "../components/ImportModal";
 import ExportModal from "../components/ExportModal";
 import GettingStarted from "../components/GettingStarted";
 
-const PAGE = 100;
+const PAGE_SIZES = [10, 20, 50] as const;
+const SIZE_KEY = "ln-leads-page-size";
+function savedSize(): number {
+  try { const n = Number(localStorage.getItem(SIZE_KEY)); if ((PAGE_SIZES as readonly number[]).includes(n)) return n; } catch { /* ignore */ }
+  return 10;
+}
 type Range = "all" | "today" | "7d" | "30d";
 
 function rangeStart(r: Range): string | null {
@@ -30,7 +35,9 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(savedSize);
+  const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -47,9 +54,11 @@ export default function LeadsPage() {
 
   const filtersRef = useRef({ q, status, source, project, assignee, range });
   filtersRef.current = { q, status, source, project, assignee, range };
+  const pageRef = useRef(page); pageRef.current = page;
+  const sizeRef = useRef(pageSize); sizeRef.current = pageSize;
 
   const buildQuery = useCallback(() => {
-    let query = supabase.from("leads").select("*").eq("workspace_id", wsId);
+    let query = supabase.from("leads").select("*", { count: "exact" }).eq("workspace_id", wsId);
     if (status) query = query.eq("status", status);
     if (source) query = query.eq("source", source);
     if (project) query = query.eq("project_id", project);
@@ -62,18 +71,32 @@ export default function LeadsPage() {
     return query.order("created_at", { ascending: false });
   }, [wsId, q, status, source, project, assignee, range]);
 
+  // Any filter change goes back to page 1
+  useEffect(() => { setPage(1); }, [buildQuery]);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await buildQuery().range(0, PAGE - 1);
+    const from = (page - 1) * pageSize;
+    const { data, count } = await buildQuery().range(from, from + pageSize - 1);
+    const n = count ?? 0;
+    const last = Math.max(1, Math.ceil(n / pageSize));
+    if (page > last) { setPage(last); return; } // e.g. leads deleted from the last page
     setLeads((data ?? []) as Lead[]);
-    setHasMore((data?.length ?? 0) === PAGE);
+    setTotal(n);
     setLoading(false);
-  }, [buildQuery]);
+  }, [buildQuery, page, pageSize]);
 
-  async function loadMore() {
-    const { data } = await buildQuery().range(leads.length, leads.length + PAGE - 1);
-    setLeads((prev) => [...prev, ...((data ?? []) as Lead[])]);
-    setHasMore((data?.length ?? 0) === PAGE);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  function goTo(p: number) {
+    setPage(Math.min(Math.max(1, p), pages));
+    document.querySelector(".lead-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function changeSize(n: number) {
+    try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* ignore */ }
+    // keep the first lead on screen in view
+    const firstIndex = (page - 1) * pageSize;
+    setPageSize(n);
+    setPage(Math.floor(firstIndex / n) + 1);
   }
 
   const loadStats = useCallback(async () => {
@@ -107,7 +130,13 @@ export default function LeadsPage() {
           const f = filtersRef.current;
           const matches = (!f.status || f.status === lead.status) && (!f.source || f.source === lead.source) &&
             (!f.project || f.project === lead.project_id) && !f.q;
-          if (matches) setLeads((prev) => (prev.some((l) => l.id === lead.id) ? prev : [lead, ...prev]));
+          if (matches) {
+            setTotal((t) => t + 1);
+            // newest first: a new lead only shows on page 1; keep the page at its size
+            if (pageRef.current === 1) {
+              setLeads((prev) => (prev.some((l) => l.id === lead.id) ? prev : [lead, ...prev].slice(0, sizeRef.current)));
+            }
+          }
           setFresh((s) => new Set(s).add(lead.id));
           setTimeout(() => setFresh((s) => { const n = new Set(s); n.delete(lead.id); return n; }), 8000);
           notify(lead);
@@ -120,7 +149,13 @@ export default function LeadsPage() {
           loadStats();
         })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "leads" },
-        (payload) => setLeads((prev) => prev.filter((l) => l.id !== (payload.old as Lead).id)))
+        (payload) => {
+          setLeads((prev) => {
+            if (!prev.some((l) => l.id === (payload.old as Lead).id)) return prev;
+            setTotal((t) => Math.max(0, t - 1));
+            return prev.filter((l) => l.id !== (payload.old as Lead).id);
+          });
+        })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [wsId, loadStats]);
@@ -299,7 +334,28 @@ export default function LeadsPage() {
             </button>
           );
         })}
-        {hasMore && !loading && <div className="center pad"><button className="btn ghost" onClick={loadMore}>Load more</button></div>}
+        {total > 0 && (
+          <div className="pager">
+            <span className="muted small">
+              Showing <b>{((page - 1) * pageSize + 1).toLocaleString("en-IN")}–{Math.min(page * pageSize, total).toLocaleString("en-IN")}</b> of <b>{total.toLocaleString("en-IN")}</b> leads
+            </span>
+            <label className="pager-size small">
+              Leads per page
+              <select value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
+                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <div className="pager-nav">
+              <button className="btn ghost small" onClick={() => goTo(1)} disabled={page === 1} title="First page">«</button>
+              <button className="btn ghost small" onClick={() => goTo(page - 1)} disabled={page === 1}>‹ Previous</button>
+              {pageNumbers(page, pages).map((p, i) => p === 0
+                ? <span key={`gap${i}`} className="muted pager-gap">…</span>
+                : <button key={p} className={`btn small ${p === page ? "primary" : "ghost"}`} onClick={() => goTo(p)}>{p}</button>)}
+              <button className="btn ghost small" onClick={() => goTo(page + 1)} disabled={page >= pages}>Next ›</button>
+              <button className="btn ghost small" onClick={() => goTo(pages)} disabled={page >= pages} title="Last page">»</button>
+            </div>
+          </div>
+        )}
       </section>
 
       {selectedLead && (
@@ -308,7 +364,7 @@ export default function LeadsPage() {
           projects={projects}
           onClose={() => setSelected(null)}
           onChange={(updated) => setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))}
-          onDelete={(id) => { setLeads((prev) => prev.filter((l) => l.id !== id)); setSelected(null); loadStats(); }}
+          onDelete={() => { setSelected(null); load(); loadStats(); }}
         />
       )}
       {exporting && (
@@ -322,7 +378,7 @@ export default function LeadsPage() {
           projects={projects}
           selfId={session!.user.id}
           onClose={() => setAdding(false)}
-          onCreated={(lead) => { setLeads((prev) => (prev.some((l) => l.id === lead.id) ? prev : [lead, ...prev])); setAdding(false); setSelected(lead.id); loadStats(); }}
+          onCreated={(lead) => { setLeads((prev) => (prev.some((l) => l.id === lead.id) ? prev : [lead, ...prev].slice(0, pageSize))); setAdding(false); setSelected(lead.id); loadStats(); }}
         />
       )}
     </div>
@@ -345,4 +401,16 @@ function notify(lead: Lead) {
       body: `${SOURCES[lead.source] ?? lead.source}${lead.source_detail ? " · " + lead.source_detail : ""}`,
     });
   } catch { /* some browsers block constructor notifications */ }
+}
+
+/** 1 … 4 5 [6] 7 8 … 20  (0 = gap) */
+function pageNumbers(cur: number, last: number): number[] {
+  if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1);
+  const out = new Set([1, last, cur - 1, cur, cur + 1]);
+  if (cur <= 3) [2, 3, 4].forEach((n) => out.add(n));
+  if (cur >= last - 2) [last - 3, last - 2, last - 1].forEach((n) => out.add(n));
+  const list = [...out].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
+  const res: number[] = [];
+  list.forEach((n, i) => { if (i && n - list[i - 1] > 1) res.push(0); res.push(n); });
+  return res;
 }
