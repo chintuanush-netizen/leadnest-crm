@@ -137,6 +137,20 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
         )}
         {lead.phone && <CallLogger lead={lead} activities={activities} onLog={logCall} />}
 
+        <dl className="details">
+          {lead.email && <><dt>Email</dt><dd><a href={`mailto:${lead.email}`}>{lead.email}</a></dd></>}
+          {lead.city && <><dt>City</dt><dd>{lead.city}</dd></>}
+          {lead.budget && <><dt>Budget</dt><dd>{lead.budget}</dd></>}
+          {lead.message && <><dt>Message</dt><dd className="pre">{lead.message}</dd></>}
+          {extras.map(([k, v]) => <FragmentRow key={k} k={humanize(k)} v={prettyValue(String(v))} />)}
+          {metaInfo?.campaign && <><dt>Campaign</dt><dd>{metaInfo.campaign}</dd></>}
+          {metaInfo?.adset && <><dt>Ad set</dt><dd>{metaInfo.adset}</dd></>}
+          {metaInfo?.ad && <><dt>Ad</dt><dd>{metaInfo.ad}</dd></>}
+          {metaInfo?.form && <><dt>Form</dt><dd>{metaInfo.form}</dd></>}
+          {metaInfo?.platform && <><dt>Platform</dt><dd>{PLATFORM[String(metaInfo.platform).toLowerCase()] ?? metaInfo.platform}</dd></>}
+          {utm.map(([k, v]) => <FragmentRow key={k} k={k} v={v} />)}
+        </dl>
+
         {ai && (
           <>
             <AiScoreCard lead={lead} ctx={aiCtx} wsId={lead.workspace_id} onSave={update} />
@@ -168,19 +182,6 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
           </label>
         </div>
 
-        <dl className="details">
-          {lead.email && <><dt>Email</dt><dd><a href={`mailto:${lead.email}`}>{lead.email}</a></dd></>}
-          {lead.city && <><dt>City</dt><dd>{lead.city}</dd></>}
-          {lead.budget && <><dt>Budget</dt><dd>{lead.budget}</dd></>}
-          {lead.message && <><dt>Message</dt><dd className="pre">{lead.message}</dd></>}
-          {extras.map(([k, v]) => <FragmentRow key={k} k={humanize(k)} v={String(v)} />)}
-          {metaInfo?.campaign && <><dt>Campaign</dt><dd>{metaInfo.campaign}</dd></>}
-          {metaInfo?.adset && <><dt>Ad set</dt><dd>{metaInfo.adset}</dd></>}
-          {metaInfo?.ad && <><dt>Ad</dt><dd>{metaInfo.ad}</dd></>}
-          {metaInfo?.form && <><dt>Form</dt><dd>{metaInfo.form}</dd></>}
-          {metaInfo?.platform && <><dt>Platform</dt><dd>{metaInfo.platform}</dd></>}
-          {utm.map(([k, v]) => <FragmentRow key={k} k={k} v={v} />)}
-        </dl>
 
         {error && <div className="notice error">{error}</div>}
 
@@ -228,6 +229,15 @@ export default function LeadDrawer({ lead, projects, onClose, onChange, onDelete
 
 function FragmentRow({ k, v }: { k: string; v: string }) {
   return <><dt>{k}</dt><dd>{v}</dd></>;
+}
+
+const PLATFORM: Record<string, string> = { ig: "Instagram", instagram: "Instagram", fb: "Facebook", facebook: "Facebook", msg: "Messenger", an: "Audience Network", wa: "WhatsApp" };
+
+/** Meta sends picked options as snake_case ids ("home_for_self_/_family_use"); show them as words. */
+function prettyValue(v: string) {
+  if (!/^[a-z0-9.]+(_[a-z0-9/&+.-]*)+$/.test(v)) return v;
+  const s = v.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function humanize(k: string) {
