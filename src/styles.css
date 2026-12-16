@@ -755,3 +755,7 @@ body { overflow-wrap: break-word; }
 .capi-form { display: flex; flex-direction: column; gap: 12px; }
 .capi-stages { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; }
 .capi-form .help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.capi-guide { border-top: 1px solid var(--line); padding-top: 10px; }
+.capi-guide summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.capi-guide > .row { margin: 10px 0; }
+.capi-guide-text { white-space: pre-wrap; word-break: break-word; font: 13px/1.55 inherit; font-family: inherit; background: var(--hover); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; max-height: 320px; overflow: auto; margin: 0; }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { timeAgo } from "../lib/format";
+import { META_RESULTS_GUIDE } from "../lib/metaGuide";
 
 /** Sends lead results (qualified, site visits, bookings) back to Meta so ads find better buyers. */
 
@@ -26,6 +27,26 @@ async function call(body: Record<string, unknown>) {
     throw new Error(msg);
   }
   return data;
+}
+
+/** Copy / WhatsApp the setup steps to whoever runs the client's Meta ads. */
+function GuideForAdsPerson() {
+  const [copied, setCopied] = useState(false);
+  const wa = `https://wa.me/?text=${encodeURIComponent(META_RESULTS_GUIDE)}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(META_RESULTS_GUIDE); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    catch { window.prompt("Copy these instructions:", META_RESULTS_GUIDE); }
+  }
+  return (
+    <details className="capi-guide">
+      <summary>Someone else runs your Meta ads? Send them the setup steps</summary>
+      <div className="row gap wrap">
+        <button type="button" className="btn small" onClick={copy}>{copied ? "Copied ✓" : "Copy instructions"}</button>
+        <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+      </div>
+      <pre className="capi-guide-text">{META_RESULTS_GUIDE}</pre>
+    </details>
+  );
 }
 
 export default function MetaResultsCard({ wsId }: { wsId: string }) {
@@ -121,7 +142,7 @@ export default function MetaResultsCard({ wsId }: { wsId: string }) {
           </div>
         </>
       ) : !editing ? (
-        <button className="btn primary small" onClick={startEdit}>Set up</button>
+        <div className="row"><button className="btn primary small" onClick={startEdit}>Set up</button></div>
       ) : (
         <form className="capi-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <details className="help">
@@ -154,6 +175,8 @@ export default function MetaResultsCard({ wsId }: { wsId: string }) {
           <p className="muted small">Only Meta leads are sent, identified by Meta's lead ID. Phone numbers and emails are encrypted (SHA-256) before sending.</p>
         </form>
       )}
+
+      <GuideForAdsPerson />
     </section>
   );
 }
