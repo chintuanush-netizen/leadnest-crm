@@ -53,7 +53,7 @@ export interface Kpis {
 export interface OverviewData {
   kpis: Kpis;
   prev: Kpis;
-  funnel: { leads: number; contacted: number; visit_scheduled: number; visit_done: number; negotiation: number; booked: number; lost: number; junk: number };
+  funnel: { leads: number; contacted: number; qualified?: number; visit_scheduled: number; visit_done: number; negotiation: number; booked: number; lost: number; junk: number };
   projects: { id: string | null; name: string; leads: number; not_contacted: number; contacted: number; followups_due: number; visits: number; booked: number; top_source: string | null }[];
   trend: { bucket: string; label: string; counts: Record<string, number> }[];
   trend_unit: "day" | "week" | "month";
@@ -121,6 +121,7 @@ export function computeOverview(input: {
   const funnel = {
     leads: cur.length,
     contacted: cur.filter((l) => l.status !== "new" && l.status !== "junk").length,
+    qualified: cur.filter((l) => ["qualified", "site_visit_scheduled", "site_visit_done", "negotiation", "booked"].includes(l.status)).length,
     visit_scheduled: cur.filter((l) => VISIT.has(l.status)).length,
     visit_done: cur.filter((l) => DONE.has(l.status)).length,
     negotiation: cur.filter((l) => NEG.has(l.status)).length,

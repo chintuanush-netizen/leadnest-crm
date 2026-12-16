@@ -1,6 +1,6 @@
 export type Role = "owner" | "admin" | "agent";
 export type LeadStatus =
-  | "new" | "contacted" | "site_visit_scheduled" | "site_visit_done"
+  | "new" | "contacted" | "qualified" | "site_visit_scheduled" | "site_visit_done"
   | "negotiation" | "booked" | "lost" | "junk";
 export type IntegrationType = "webhook" | "portal" | "meta" | "google" | "whatsapp";
 

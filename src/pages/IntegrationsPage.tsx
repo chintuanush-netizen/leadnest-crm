@@ -6,6 +6,7 @@ import type { Integration, IntegrationType, Project } from "../lib/types";
 import { randomKey, timeAgo } from "../lib/format";
 import { FB_CODE_KEY, facebookLogin, facebookLoginInBrowser, metaConfigured, takeFacebookCode } from "../lib/facebook";
 import WhatsAppAutoReply from "../components/WhatsAppAutoReply";
+import MetaResultsCard from "../components/MetaResultsCard";
 
 const TYPES: { type: IntegrationType; title: string; blurb: string; badge: string }[] = [
   { type: "meta", title: "Meta Lead Ads", blurb: "Facebook & Instagram instant forms, delivered the second someone submits.", badge: "f" },
@@ -102,6 +103,8 @@ export default function IntegrationsPage() {
           })}
         </section>
       )}
+
+      {items.some((i) => i.type === "meta") && <MetaResultsCard wsId={wsId} />}
 
       <h3 className="section-title">Add a source</h3>
       <section className="type-grid">

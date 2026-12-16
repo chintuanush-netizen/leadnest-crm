@@ -460,6 +460,19 @@ export const demoClient: any = {
   auth,
   functions: {
     invoke: async (name: string, opts?: { body?: any }) => {
+      if (name === "meta-capi") {
+        const b = opts?.body ?? {};
+        if (b.action === "save") {
+          db.meta_capi = [{ workspace_id: WS, dataset_id: b.dataset_id, enabled: true, stages: b.stages, test_event_code: b.test_event_code, last_sent_at: ago(3), last_error: null }];
+          const leads = (db.leads ?? []).filter((l: any) => l.source === "meta").slice(0, 6);
+          const st = ["booked", "site_visit_done", "qualified", "site_visit_scheduled", "qualified", "lead"];
+          db.capi_events = leads.map((l: any, i: number) => ({ workspace_id: WS, lead_id: l.id, stage: st[i], ok: i !== 4, response: i !== 4 ? "received 1" : "Invalid parameter", sent_at: ago(3 + i * 40) }));
+          return { data: { ok: true, dataset_name: "Demo Realty Dataset" }, error: null };
+        }
+        if (b.action === "set_enabled") { db.meta_capi?.forEach((r: any) => (r.enabled = b.enabled)); return { data: { ok: true }, error: null }; }
+        if (b.action === "disconnect") { db.meta_capi = []; return { data: { ok: true }, error: null }; }
+        if (b.action === "backfill") return { data: { ok: true, sent: 4, failed: 0 }, error: null };
+      }
       if (name === "billing") {
         const a = opts?.body?.action;
         if (a === "status") return { data: { ready: true }, error: null };

@@ -3,6 +3,7 @@ import type { LeadStatus, Member } from "./types";
 export const STATUSES: { value: LeadStatus; label: string; tone: string }[] = [
   { value: "new", label: "New", tone: "red" },
   { value: "contacted", label: "Contacted", tone: "amber" },
+  { value: "qualified", label: "Qualified", tone: "lime" },
   { value: "site_visit_scheduled", label: "Visit scheduled", tone: "blue" },
   { value: "site_visit_done", label: "Visit done", tone: "violet" },
   { value: "negotiation", label: "Negotiation", tone: "teal" },

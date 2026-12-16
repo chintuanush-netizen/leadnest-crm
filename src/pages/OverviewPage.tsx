@@ -192,6 +192,7 @@ function Funnel({ f, onPick }: { f: OverviewData["funnel"]; onPick: (status: str
   const steps = [
     { key: null, label: "Leads received", v: f.leads },
     { key: "contacted", label: "Contacted", v: f.contacted },
+    { key: "qualified", label: "Qualified", v: f.qualified ?? f.visit_scheduled },
     { key: "site_visit_scheduled", label: "Visit scheduled", v: f.visit_scheduled },
     { key: "site_visit_done", label: "Visit done", v: f.visit_done },
     { key: "negotiation", label: "Negotiation", v: f.negotiation },
