@@ -49,7 +49,7 @@ function GuideForAdsPerson() {
   );
 }
 
-export default function MetaResultsCard({ wsId }: { wsId: string }) {
+export default function MetaResultsCard({ wsId, hasMeta, onConnectMeta }: { wsId: string; hasMeta: boolean; onConnectMeta: () => void }) {
   const [cfg, setCfg] = useState<Cfg | null | undefined>(undefined);
   const [events, setEvents] = useState<Ev[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -141,6 +141,11 @@ export default function MetaResultsCard({ wsId }: { wsId: string }) {
             })}>Disconnect</button>
           </div>
         </>
+      ) : !editing && !hasMeta ? (
+        <div className="notice small">
+          First connect <b>Meta Lead Ads</b> so your Facebook and Instagram leads come into the CRM. Then come back here to send their results to Meta.
+          <div className="row" style={{ marginTop: 10 }}><button className="btn primary small" onClick={onConnectMeta}>Connect Meta Lead Ads</button></div>
+        </div>
       ) : !editing ? (
         <div className="row"><button className="btn primary small" onClick={startEdit}>Set up</button></div>
       ) : (

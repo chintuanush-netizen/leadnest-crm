@@ -104,7 +104,7 @@ export default function IntegrationsPage() {
         </section>
       )}
 
-      {items.some((i) => i.type === "meta") && <MetaResultsCard wsId={wsId} />}
+      <MetaResultsCard wsId={wsId} hasMeta={items.some((i) => i.type === "meta")} onConnectMeta={() => setAdding("meta")} />
 
       <h3 className="section-title">Add a source</h3>
       <section className="type-grid">
