@@ -10,6 +10,7 @@ import PlanPicker, { billing, PLANS } from "../components/PlanPicker";
 import ThemeSwitch from "../components/ThemeSwitch";
 import DeleteAccountCard from "../components/DeleteAccountCard";
 import NotificationsCard from "../components/NotificationsCard";
+import WhatsAppAlertsCard from "../components/WhatsAppAlertsCard";
 import { contactLink, planState } from "../lib/plan";
 import MobileNumberCard from "../components/MobileNumberCard";
 import { accountLabel, PHONE_LOGIN } from "../lib/phone";
@@ -108,6 +109,7 @@ export default function SettingsPage() {
       </form>
 
       <NotificationsCard />
+      <WhatsAppAlertsCard />
 
       <section className="card">
         <h3>Appearance</h3>
