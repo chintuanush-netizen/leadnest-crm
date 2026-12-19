@@ -2,6 +2,7 @@
 //   { action: "send", phone, consent: true }  -> sends a 6-digit code on WhatsApp (SMS backup if set up)
 //   { action: "verify", code }                 -> saves the number and switches alerts on
 //   { action: "use_login" }                    -> uses the already-verified login mobile, no code needed
+//   { action: "save", phone, consent: true }   -> launch mode: saves the typed number directly (no code)
 //   { action: "remove" }                       -> removes the number and switches alerts off
 //   { action: "start_inbound", consent: true } -> code + wa.me link; the client SENDS "VERIFY LN-<code>"
 //                                                 to the Leadnest CRM number and wa-inbox saves their number
@@ -110,6 +111,15 @@ Deno.serve(async (req) => {
       await admin.from("wa_alert_otps").delete().eq("user_id", user.id);
       await admin.from("wa_verify_requests").delete().eq("user_id", user.id);
       return json({ ok: true });
+    }
+
+    // Launch mode: save the number the user typed as-is (no code). Consent is required.
+    if (body.action === "save") {
+      if (body.consent !== true) return json({ error: "Tick \"I agree to get lead alerts on WhatsApp\" first." }, 400);
+      const phone = indianMobile(body.phone);
+      if (!phone) return json({ error: "Enter a 10-digit Indian mobile number." }, 400);
+      await saveNumber(user.id, phone);
+      return json({ ok: true, phone });
     }
 
     // Client sends "VERIFY LN-123456" to the Leadnest CRM number; wa-inbox matches it.
