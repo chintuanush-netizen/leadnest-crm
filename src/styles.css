@@ -385,6 +385,8 @@ a.trial { text-decoration: none; }
 .call-ask { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .call-ask label { display: flex; flex-direction: column; gap: 4px; }
 .call-done { margin-top: 8px; color: var(--green); }
+.call-notes { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+.call-notes textarea { width: 100%; resize: vertical; min-height: 64px; font: inherit; }
 .fu-group { margin-bottom: 22px; }
 .fu-title { font-size: 14px; margin: 0 0 8px; }
 .fu-overdue .fu-title { color: var(--brand); }

@@ -11,6 +11,9 @@ export default function CallReturnPrompt() {
   const { session } = useSession();
   const [lead, setLead] = useState<Lead | null>(null);
   const [acts, setActs] = useState<Activity[]>([]);
+  const [note, setNote] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [err, setErr] = useState("");
 
   useEffect(() => {
     async function check() {
@@ -21,7 +24,7 @@ export default function CallReturnPrompt() {
         supabase.from("leads").select("*").eq("id", p.leadId).maybeSingle(),
         supabase.from("lead_activities").select("*").eq("lead_id", p.leadId).order("created_at", { ascending: false }).limit(50),
       ]);
-      if (l) { setLead(l as Lead); setActs((a ?? []) as Activity[]); }
+      if (l) { setLead(l as Lead); setActs((a ?? []) as Activity[]); setNote(""); setErr(""); }
     }
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);
@@ -29,16 +32,33 @@ export default function CallReturnPrompt() {
   }, []);
 
   if (!lead) return null;
-  const close = () => setLead(null);
+  const close = () => {
+    if (note.trim() && !confirm("You typed call notes that aren't saved yet. Close without saving them?")) return;
+    setLead(null); setNote("");
+  };
 
   async function onLog(o: CallOutcome, patch: Partial<Lead>) {
-    await supabase.from("lead_activities").insert({
+    setErr("");
+    const { error } = await supabase.from("lead_activities").insert({
       lead_id: lead!.id, workspace_id: lead!.workspace_id, actor_id: session!.user.id, type: "call",
-      body: null, meta: { outcome: o.key, next_follow_up: patch.next_follow_up ?? null },
+      body: note.trim() || null, meta: { outcome: o.key, next_follow_up: patch.next_follow_up ?? null },
     });
+    if (error) { setErr(error.message); return; }
+    setNote("");
     if (Object.keys(patch).length) await supabase.from("leads").update(patch).eq("id", lead!.id);
     pingFollowUps();
-    setTimeout(close, 1200);
+    setTimeout(() => setLead(null), 1200);
+  }
+
+  async function saveNoteOnly() {
+    if (!note.trim()) return;
+    setSavingNote(true); setErr("");
+    const { error } = await supabase.from("lead_activities").insert({
+      lead_id: lead!.id, workspace_id: lead!.workspace_id, actor_id: session!.user.id, type: "note", body: note.trim(),
+    });
+    setSavingNote(false);
+    if (error) { setErr(error.message); return; }
+    setNote(""); setLead(null);
   }
 
   return (
@@ -51,8 +71,21 @@ export default function CallReturnPrompt() {
           </div>
           <button className="icon-btn" onClick={close} aria-label="Close">✕</button>
         </div>
-        <CallLogger lead={lead} activities={acts} onLog={onLog} />
-        <button className="link small" onClick={close}>Skip, I'll log it later</button>
+        <CallLogger lead={lead} activities={acts} onLog={onLog}>
+          <label className="call-notes">
+            <span className="small muted">What did the client say? (optional)</span>
+            <textarea rows={3} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Interested in 3 BHK, budget ₹1.2 Cr, wants site visit on Sunday" />
+            <span className="small muted">Type your notes, then tap how the call went. Notes are saved to the lead's activity.</span>
+          </label>
+        </CallLogger>
+        {err && <div className="notice error small">{err}</div>}
+        <div className="row between">
+          <button className="link small" onClick={close}>Skip, I'll log it later</button>
+          {note.trim() && (
+            <button className="btn small" disabled={savingNote} onClick={saveNoteOnly}>{savingNote ? "Saving…" : "Save note only"}</button>
+          )}
+        </div>
       </div>
     </div>
   );

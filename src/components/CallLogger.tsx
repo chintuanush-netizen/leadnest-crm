@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Activity, Lead, LeadStatus } from "../lib/types";
 import { CALL_OUTCOMES, type CallOutcome } from "../lib/followup";
 
@@ -7,6 +7,8 @@ interface Props {
   activities: Activity[];
   /** Saves the call: activity text + lead changes. */
   onLog: (outcome: CallOutcome, patch: Partial<Lead>) => Promise<void>;
+  /** Optional extra field (e.g. call notes) shown above the outcome buttons. */
+  children?: ReactNode;
 }
 
 function toLocalInput(d: Date) {
@@ -14,7 +16,7 @@ function toLocalInput(d: Date) {
 }
 
 /** One-tap call outcome: logs the call, moves the status and sets the next follow-up. */
-export default function CallLogger({ lead, activities, onLog }: Props) {
+export default function CallLogger({ lead, activities, onLog, children }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<CallOutcome | null>(null);
   const [when, setWhen] = useState("");
@@ -61,6 +63,7 @@ export default function CallLogger({ lead, activities, onLog }: Props) {
           <span className="muted small">{calls.length} call{calls.length === 1 ? "" : "s"} logged{unanswered ? ` · ${unanswered} not picked` : ""}</span>
         )}
       </div>
+      {children}
       <div className="chips">
         {CALL_OUTCOMES.map((o) => (
           <button key={o.key} type="button" title={o.hint} disabled={!!busy}
