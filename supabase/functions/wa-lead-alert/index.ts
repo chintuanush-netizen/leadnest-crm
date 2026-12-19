@@ -52,7 +52,10 @@ Deno.serve(async (req) => {
   const { lead_id, kind = "new", actor = null } = await req.json().catch(() => ({}));
   if (!lead_id) return json({ error: "lead_id required" }, 400);
 
-  const token = Deno.env.get("WA_ALERT_TOKEN") ?? Deno.env.get("OTP_WA_TOKEN");
+  // Tolerate copy-paste extras: spaces, line breaks, quotes, a "Bearer " prefix or "NAME=" in front.
+  const rawToken = Deno.env.get("WA_ALERT_TOKEN") ?? Deno.env.get("OTP_WA_TOKEN") ?? "";
+  const token = rawToken.replace(/^\s*(?:WA_ALERT_TOKEN\s*=\s*)?["']?\s*(?:Bearer\s+)?/i, "").replace(/["']?\s*$/, "").replace(/\s+/g, "") || null;
+  if (rawToken && token) console.log("wa-lead-alert: token shape", { length: token.length, starts: token.slice(0, 3), cleaned: rawToken.length !== token.length });
   if (!token) { console.warn("wa-lead-alert: WA_ALERT_TOKEN not set"); return json({ skipped: "WA_ALERT_TOKEN not set" }); }
 
   const { data: lead } = await admin.from("leads")
