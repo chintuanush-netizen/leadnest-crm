@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../context/Session";
 import { prettyPhone, tenDigits } from "../lib/phone";
@@ -13,6 +13,8 @@ async function call<T = any>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+const CRM_NUMBER_PRETTY = "+91 94907 43366";
+
 interface AlertProfile { phone: string | null; wa_alert_phone: string | null; whatsapp_new_leads: boolean }
 
 /** Per-person WhatsApp number (verified by OTP) + consent for new/assigned lead alerts. */
@@ -21,33 +23,41 @@ export default function WhatsAppAlertsCard() {
   const uid = session!.user.id;
   const [p, setP] = useState<AlertProfile | null>(null);
   const [editing, setEditing] = useState(false);
-  const [num, setNum] = useState("");
   const [agree, setAgree] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [wait, setWait] = useState(0);
+  const [req, setReq] = useState<{ text: string; link: string; minutes: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const codeRef = useRef<HTMLInputElement>(null);
 
   async function load() {
     const { data } = await supabase.from("profiles").select("phone, wa_alert_phone, whatsapp_new_leads").eq("id", uid).maybeSingle();
     setP((data as AlertProfile) ?? { phone: null, wa_alert_phone: null, whatsapp_new_leads: false });
   }
   useEffect(() => { load(); }, [uid]);
+  // While a verification is pending, check every 3 seconds whether the WhatsApp message arrived.
   useEffect(() => {
-    if (wait <= 0) return;
-    const t = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(t);
-  }, [wait]);
-  useEffect(() => { if (sentTo) codeRef.current?.focus(); }, [sentTo]);
+    if (!req) return;
+    const startedAt = Date.now();
+    const t = setInterval(async () => {
+      const { data } = await supabase.from("profiles").select("phone, wa_alert_phone, whatsapp_new_leads, wa_alert_verified_at").eq("id", uid).maybeSingle();
+      const v = (data as any)?.wa_alert_verified_at;
+      if (v && new Date(v).getTime() >= startedAt - 5000) {
+        clearInterval(t);
+        await finish("Number verified. You'll get new lead alerts on WhatsApp at " + prettyPhone((data as any).wa_alert_phone));
+      } else if (Date.now() - startedAt > req.minutes * 60_000) {
+        clearInterval(t);
+        setReq(null);
+        setError("The code expired. Tap Verify on WhatsApp to try again.");
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [req]);
 
   function startEdit() {
-    setEditing(true); setSentTo(null); setCode(""); setError(""); setDone("");
-    setNum(""); setAgree(false);
+    setEditing(true); setReq(null); setError(""); setDone("");
+    setAgree(false);
   }
-  function stopEdit() { setEditing(false); setSentTo(null); setError(""); }
+  function stopEdit() { setEditing(false); setReq(null); setError(""); }
 
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     setBusy(true); setError("");
@@ -56,21 +66,12 @@ export default function WhatsAppAlertsCard() {
     finally { setBusy(false); }
   }
 
-  async function send(e?: FormEvent) {
-    e?.preventDefault();
+  async function startInbound() {
     if (!agree) return setError("Tick \"I agree to get lead alerts on WhatsApp\" to continue.");
-    const ten = tenDigits(sentTo ?? num);
-    if (!ten) return setError("Enter a 10-digit Indian mobile number");
-    const r = await run(() => call<{ verified?: boolean; phone?: string; sent_to?: string }>({ action: "send", phone: ten, consent: true }));
+    const r = await run(() => call<{ text: string; link: string; minutes: number }>({ action: "start_inbound", consent: true }));
     if (!r) return;
-    if (r.verified) { await finish("WhatsApp lead alerts are on for " + prettyPhone(r.phone)); return; }
-    setSentTo(r.sent_to ?? null); setCode(""); setWait(30);
-  }
-
-  async function verify(e: FormEvent) {
-    e.preventDefault();
-    const r = await run(() => call<{ phone: string }>({ action: "verify", code }));
-    if (r) await finish("Number verified. You'll get new lead alerts on WhatsApp at " + prettyPhone(r.phone));
+    setReq(r);
+    window.open(r.link, "_blank", "noopener");
   }
 
   async function useLogin() {
@@ -126,44 +127,35 @@ export default function WhatsAppAlertsCard() {
           )}
           {error && <div className="notice error small">{error}</div>}
         </>
-      ) : !sentTo ? (
-        <form className="phone-otp" onSubmit={send}>
-          <label>WhatsApp number for lead alerts
-            <div className="phone-input">
-              <span className="cc">+91</span>
-              <input value={num} onChange={(e) => setNum(e.target.value)} inputMode="numeric" autoComplete="tel-national"
-                placeholder="98765 43210" maxLength={14} autoFocus required />
-            </div>
-          </label>
+      ) : !req ? (
+        <div className="phone-otp">
+          <p className="small">We'll verify the number by you sending us a short message on WhatsApp. Send it from the WhatsApp number where you want the alerts.</p>
           <label className="check">
             <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setError(""); }} />
             <span><b>I agree to get lead alerts on WhatsApp</b><br />
               <span className="muted small">From the Leadnest CRM number. You can turn this off any time.</span></span>
           </label>
           {error && <div className="notice error small">{error}</div>}
-          <button className="btn primary block" disabled={busy || !agree}>{busy ? "Sending…" : "Send OTP on WhatsApp"}</button>
+          <button className="btn primary block" disabled={busy || !agree} onClick={startInbound}>{busy ? "Please wait…" : "Verify on WhatsApp"}</button>
           {loginTen && loginTen !== tenDigits(p.wa_alert_phone ?? "") && (
             <button type="button" className="btn ghost block" disabled={busy || !agree} onClick={useLogin}>
               Use my login number {prettyPhone(p.phone)} (already verified)
             </button>
           )}
           <button type="button" className="link small" onClick={stopEdit}>Cancel</button>
-        </form>
+        </div>
       ) : (
-        <form className="phone-otp" onSubmit={verify}>
-          <p className="small">We sent a 6-digit code on WhatsApp to <b>{prettyPhone(sentTo)}</b>.{" "}
-            <button type="button" className="link small" onClick={() => { setSentTo(null); setError(""); }}>Change number</button></p>
-          <label>Code
-            <input ref={codeRef} className="otp-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" required />
-          </label>
+        <div className="phone-otp">
+          <p className="small"><b>Send this message on WhatsApp</b> to Leadnest CRM ({CRM_NUMBER_PRETTY}):</p>
+          <div className="row between gap" style={{ alignItems: "center" }}>
+            <code style={{ fontSize: 18, letterSpacing: 1 }}>{req.text}</code>
+            <button type="button" className="link small" onClick={() => { navigator.clipboard?.writeText(req.text); setDone("Copied"); }}>Copy</button>
+          </div>
+          <a className="btn primary block" href={req.link} target="_blank" rel="noreferrer">Open WhatsApp and send</a>
+          <p className="muted small">Waiting for your message… This page updates by itself once it arrives. The code works for {req.minutes} minutes.</p>
           {error && <div className="notice error small">{error}</div>}
-          <button className="btn primary block" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Verify number"}</button>
-          <button type="button" className="btn ghost block" disabled={busy || wait > 0} onClick={() => send()}>
-            {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
-          </button>
           <button type="button" className="link small" onClick={stopEdit}>Cancel</button>
-        </form>
+        </div>
       )}
     </section>
   );

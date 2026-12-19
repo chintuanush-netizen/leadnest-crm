@@ -3,6 +3,9 @@
 //   { action: "verify", code }                 -> saves the number and switches alerts on
 //   { action: "use_login" }                    -> uses the already-verified login mobile, no code needed
 //   { action: "remove" }                       -> removes the number and switches alerts off
+//   { action: "start_inbound", consent: true } -> code + wa.me link; the client SENDS "VERIFY LN-<code>"
+//                                                 to the Leadnest CRM number and wa-inbox saves their number
+//                                                 (works without an Authentication template)
 // Uses the same WhatsApp "authentication" template as login codes:
 //   OTP_WA_PHONE_NUMBER_ID, OTP_WA_TOKEN, OTP_WA_TEMPLATE, OTP_WA_LANG (default "en")
 //   SMS backup (optional): MSG91_AUTH_KEY, MSG91_OTP_TEMPLATE_ID
@@ -29,6 +32,14 @@ function indianMobile(raw: unknown): string | null {
 
 async function hash(userId: string, code: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${userId}:${code}`));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const CRM_WA_NUMBER = Deno.env.get("CRM_WA_NUMBER") ?? "919490743366", INBOUND_MINUTES = 15;
+
+/** sha256 of the bare code (no user id): wa-inbox looks the request up by code. */
+async function hashCode(code: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -97,7 +108,25 @@ Deno.serve(async (req) => {
     if (body.action === "remove") {
       await admin.from("profiles").update({ wa_alert_phone: null, wa_alert_verified_at: null, whatsapp_new_leads: false }).eq("id", user.id);
       await admin.from("wa_alert_otps").delete().eq("user_id", user.id);
+      await admin.from("wa_verify_requests").delete().eq("user_id", user.id);
       return json({ ok: true });
+    }
+
+    // Client sends "VERIFY LN-123456" to the Leadnest CRM number; wa-inbox matches it.
+    if (body.action === "start_inbound") {
+      if (body.consent !== true) return json({ error: "Tick \"I agree to get lead alerts on WhatsApp\" first." }, 400);
+      const since = new Date(Date.now() - 3600_000).toISOString();
+      const { count } = await admin.from("wa_verify_requests").select("code_hash", { count: "exact", head: true })
+        .eq("user_id", user.id).gte("created_at", since);
+      if ((count ?? 0) >= 10) return json({ error: "Too many tries. Please try again in an hour." }, 429);
+      // Earlier codes stay valid until they expire (the client may send an older one); all are removed on success.
+      const code = newCode();
+      const { error } = await admin.from("wa_verify_requests").insert({
+        code_hash: await hashCode(code), user_id: user.id, expires_at: new Date(Date.now() + INBOUND_MINUTES * 60_000).toISOString(),
+      });
+      if (error) throw error;
+      const text = `VERIFY LN-${code}`;
+      return json({ ok: true, text, minutes: INBOUND_MINUTES, link: `https://wa.me/${CRM_WA_NUMBER}?text=${encodeURIComponent(text)}` });
     }
 
     if (body.action === "use_login") {
